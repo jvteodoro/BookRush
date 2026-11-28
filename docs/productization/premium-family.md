@@ -379,3 +379,12 @@ e registra a solicitação e a aprovação com escopo `PRODUCT_ACCESS` até o me
 completar a maioridade. Ela fica ativa por `FAMILY_SUPERVISION_SIMULATED_APPROVAL`
 (padrão `true` no Compose) e serve ao protótipo, sem verificação de responsabilidade.
 
+## Operação do host
+
+O `infrastructure/bootstrap/start-environment.sh` reconcilia o projeto `bookrush`
+com os overlays de assinatura e família e com os perfis `subscription`, `family`,
+`auth` e, quando habilitado, `ci`. Antes, o script usava só `compose.yaml`: o
+`down --remove-orphans` removia o subscription-service, o family-service e o Jenkins
+como órfãos, e as contas com produto deixavam de conseguir verificar o acesso
+(502 em `/api/v1/family/me` e `/api/v1/subscription/me`).
+
