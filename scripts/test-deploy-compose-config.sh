@@ -29,10 +29,6 @@ YAML
 for base in infrastructure/compose.yaml "$workspace/old.compose.yaml"; do
   compose_files=(-f "$base")
   profiles=(--profile auth)
-  if [[ "$base" == infrastructure/compose.yaml ]]; then
-    compose_files+=(-f infrastructure/compose.subscription.yaml -f infrastructure/compose.family.yaml)
-    profiles+=(--profile subscription --profile family)
-  fi
   docker compose --project-name bookrush-contracts --env-file .env.example "${profiles[@]}" \
     "${compose_files[@]}" -f infrastructure/jenkins/deploy-images.compose.yaml config --format json |
     docker run --rm -i --network none python:3.12-slim python3 -c '

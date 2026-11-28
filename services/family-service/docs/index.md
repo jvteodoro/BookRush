@@ -82,9 +82,8 @@ HTTP fixture of the subscription contract, including token exchange,
 revocation and failure. It does not claim production identity or gateway
 validation.
 
-For local Compose add `infrastructure/compose.subscription.yaml` and
-`infrastructure/compose.family.yaml` with profiles `subscription` and
-`family`. Configure separate schema owners and inject
+Local Compose runs `family-service` and `subscription-service` by default from
+`infrastructure/compose.yaml`; the development gateways are in profile `dev-gateways`. Configure separate schema owners and inject
 `SUBSCRIPTION_FAMILY_CLIENT_SECRET` through the protected environment.
 Merge the declarative product scope fragment into the full test realm
 before reconcile, and assign the scopes to approved product clients.

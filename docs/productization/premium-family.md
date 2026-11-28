@@ -381,10 +381,10 @@ completar a maioridade. Ela fica ativa por `FAMILY_SUPERVISION_SIMULATED_APPROVA
 
 ## Operação do host
 
-O `infrastructure/bootstrap/start-environment.sh` reconcilia o projeto `bookrush`
-com os overlays de assinatura e família e com os perfis `subscription`, `family`,
-`auth` e, quando habilitado, `ci`. Antes, o script usava só `compose.yaml`: o
-`down --remove-orphans` removia o subscription-service, o family-service e o Jenkins
-como órfãos, e as contas com produto deixavam de conseguir verificar o acesso
-(502 em `/api/v1/family/me` e `/api/v1/subscription/me`).
-
+Assinatura e família são serviços padrão de `infrastructure/compose.yaml`: sobem
+com a stack, sem perfil, e `start-environment.sh` os reconcilia com o restante.
+Os gateways de desenvolvimento (`subscription-gateway`, `family-gateway`) ficam no
+perfil `dev-gateways`. Antes da unificação, os serviços estavam em overlays opt-in;
+o script de bootstrap não os conhecia e o `down --remove-orphans` os removia, o que
+derrubou o acesso das contas com produto (502 em `/api/v1/family/me` e
+`/api/v1/subscription/me`).

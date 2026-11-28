@@ -60,8 +60,8 @@ required to run this Bead's tests.
 
 ## Delivery and operations
 
-Use the optional `infrastructure/compose.subscription.yaml` with the normal
-Compose file and profile `subscription` in an isolated project. Supply schema
+Use the default `infrastructure/compose.yaml` service `subscription-service` in an
+isolated project; the development gateway is in profile `dev-gateways`. Supply schema
 owner credentials through the environment. The profile's gateway listens on
 loopback and routes only self reads. No service port is published.
 Health and Prometheus are available on the internal network at port 8102.

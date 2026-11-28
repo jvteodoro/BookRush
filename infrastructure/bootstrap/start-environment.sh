@@ -43,9 +43,9 @@ fi
 export BOOKRUSH_REPO_ROOT="$repo_dir" BOOKRUSH_ENV_FILE="$env_file" COMPOSE_PROJECT_NAME=bookrush
 export DOCKER_GID="$(stat -c '%g' /var/run/docker.sock 2>/dev/null || echo 999)"
 export COMPOSE_PARALLEL_LIMIT=1
-compose=(docker compose --project-name bookrush -f "$repo_dir/infrastructure/compose.yaml" -f "$repo_dir/infrastructure/compose.subscription.yaml" -f "$repo_dir/infrastructure/compose.family.yaml" --env-file "$runtime_env")
+compose=(docker compose --project-name bookrush -f "$repo_dir/infrastructure/compose.yaml" --env-file "$runtime_env")
 portal=(docker compose --project-name bookrush-portal -f "$repo_dir/backstage/compose.yaml" --env-file "$runtime_env")
-profiles=(--profile subscription --profile family); [[ "$with_auth" == true ]] && profiles+=(--profile auth); [[ "$with_ci" == true ]] && profiles+=(--profile ci)
+profiles=(); [[ "$with_auth" == true ]] && profiles+=(--profile auth); [[ "$with_ci" == true ]] && profiles+=(--profile ci)
 "${compose[@]}" "${profiles[@]}" config >/dev/null
 [[ "$with_portal" != true ]] || "${portal[@]}" config >/dev/null
 

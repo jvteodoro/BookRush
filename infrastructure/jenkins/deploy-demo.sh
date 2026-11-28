@@ -149,8 +149,6 @@ done
 
 compose=(docker compose --project-name "$project"
   -f "$repo_dir/infrastructure/compose.yaml"
-  -f "$repo_dir/infrastructure/compose.subscription.yaml"
-  -f "$repo_dir/infrastructure/compose.family.yaml"
   -f "$repo_dir/infrastructure/jenkins/deploy-images.compose.yaml"
   --env-file "$env_file")
 "${compose[@]}" config --quiet
@@ -163,8 +161,7 @@ app_services=(catalog-service book-ingestion-service book-content-service book-a
   frontend publisher-service subscription-service family-service reverse-proxy)
 services=("${infra_services[@]}" "${app_services[@]}")
 old_routes="$(docker compose --project-name "$project" -f "$repo_dir/infrastructure/compose.yaml" \
-  -f "$repo_dir/infrastructure/compose.subscription.yaml" -f "$repo_dir/infrastructure/compose.family.yaml" \
-  -f "$repo_dir/infrastructure/jenkins/deploy-images.compose.yaml" --env-file "$env_file" \
+    -f "$repo_dir/infrastructure/jenkins/deploy-images.compose.yaml" --env-file "$env_file" \
   exec -T reverse-proxy sh -c 'cat /tmp/bookrush-traefik-dynamic.yaml 2>/dev/null || true' 2>/dev/null || true)"
 declare -A old_images=()
 for service in "${infra_image_services[@]}"; do

@@ -73,7 +73,7 @@ fi
 : "${ADMIN_SERVICE_IMAGE:?Imagem admin-service ausente}"
 : "${ADMIN_WEB_IMAGE:?Imagem admin-web ausente}"
 : "${BEHAVIOR_IMAGE:?Imagem behavior ausente}"
-compose=(docker compose --project-name bookrush -f "$repo_dir/infrastructure/compose.yaml" -f "$repo_dir/infrastructure/compose.subscription.yaml" -f "$repo_dir/infrastructure/compose.family.yaml" -f "${script_dir}/deploy-images.compose.yaml" --env-file /run/bookrush.env --env-file "$mode_env_file" --profile auth --profile subscription --profile family)
+compose=(docker compose --project-name bookrush -f "$repo_dir/infrastructure/compose.yaml" -f "${script_dir}/deploy-images.compose.yaml" --env-file /run/bookrush.env --env-file "$mode_env_file" --profile auth)
 if [[ "${ANALYTICS_GPU:-false}" == "true" ]]; then
   compose+=( -f "${script_dir}/../compose.analytics-gpu.yaml" )
   export ANALYTICS_NLI_ENABLED=true
