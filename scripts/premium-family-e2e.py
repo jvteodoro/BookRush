@@ -731,8 +731,9 @@ def commercial():
         if COMMUNITY_E2E:
             request(PROFILE, token=invitee)
     if COMMENTS_E2E:
-        path = GATEWAY + comments_path(grant["id"])
-        assert request(path, token=token("other", client="bookrush-web"))["items"] == []
+        # The reader services address the family member (membership id), as the holder sees it.
+        path = GATEWAY + comments_path(member["membershipId"])
+        request(path, 404, token=token("other", client="bookrush-web"), parse=False)
         request(path, 404, token=token("holder", client="bookrush-web"), parse=False)
     write(SUBSCRIPTION + SIMULATE, billing, payload={"owner": owner, "scenario": "REFUND"})
     if READER_E2E:
