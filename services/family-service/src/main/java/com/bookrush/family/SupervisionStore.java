@@ -381,16 +381,33 @@ class SupervisionStore {
   record ReadingWindow(TechnicalIdentity minor, Facts facts) {}
 
   @Transactional(readOnly = true)
-  ReadingWindow readingWindow(TechnicalIdentity guardian, UUID id, Scope scope) {
-    var grants = db.query(SELECT + "WHERE id=? AND guardian_issuer=? AND guardian_subject=?",
-        GRANT, id, guardian.issuer(), guardian.subject());
+  /**
+   * The id is the family member the guardian sees in the household (membership id), as
+   * the reader services receive it. Only a membership of a household the guardian owns
+   * resolves, then the guardian's current grant for that minor is checked for the scope.
+   */
+  ReadingWindow readingWindow(TechnicalIdentity guardian, UUID member, Scope scope) {
+    var minors = db.query("""
+        SELECT m.identity_issuer, m.identity_subject FROM family.membership m
+        JOIN family.household h ON h.id = m.household_id
+        WHERE m.id = ? AND h.owner_issuer = ? AND h.owner_subject = ?
+        """, (row, n) -> new TechnicalIdentity(row.getString("identity_issuer"), row.getString("identity_subject")),
+        member, guardian.issuer(), guardian.subject());
+    if (minors.isEmpty()) return null;
+    var minor = minors.getFirst();
+    var grants = db.queryForList("""
+        SELECT id FROM family.supervision_grant
+        WHERE guardian_issuer=? AND guardian_subject=? AND minor_issuer=? AND minor_subject=?
+          AND state IN ('ACTIVE','SUSPENDED','REQUESTED','PENDING_VERIFICATION')
+        ORDER BY (state = 'ACTIVE') DESC, created_at DESC, id LIMIT 1
+        """, UUID.class, guardian.issuer(), guardian.subject(), minor.issuer(), minor.subject());
     if (grants.isEmpty()) return null;
-    var grant = grants.getFirst();
-    var facts = scope(guardian, grant.minor(), scope);
-    if (facts.allowed() && !id.equals(facts.grantId())) {
+    UUID grant = grants.getFirst();
+    var facts = scope(guardian, minor, scope);
+    if (facts.allowed() && !grant.equals(facts.grantId())) {
       facts = Facts.denied("SUPERVISION_REQUIRED", clock.instant());
     }
-    return new ReadingWindow(grant.minor(), facts);
+    return new ReadingWindow(minor, facts);
   }
 
   @Scheduled(fixedDelayString = "${family.supervision-maintenance-delay}",

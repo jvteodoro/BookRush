@@ -385,6 +385,12 @@ dados do menor respondem 403. A aba verifica o escopo do token atual e, quando f
 mostra "Entre novamente", que inicia o login de novo (o Keycloak reemite o token com o
 escopo atual).
 
+A janela de leitura supervisionada (`POST /api/internal/v1/family/supervision/history-window`)
+recebe o id do membro na família, o mesmo que a tela usa. A família resolve esse membro
+apenas quando pertence a uma família do titular, e então usa a concessão atual desse menor
+para o escopo pedido. Antes, a busca usava o id da concessão, e por isso toda leitura
+supervisionada respondia 404.
+
 ## Autorização de supervisão (protótipo)
 
 O titular autoriza o acompanhamento de um membro menor com
