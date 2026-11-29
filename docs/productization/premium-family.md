@@ -428,7 +428,14 @@ vivo do Keycloak e o entrega ao BFF, então os dois lados seguem o mesmo valor, 
 nos deploys seguintes. O token do BFF usa o endereço interno
 `http://keycloak:8080/realms/bookrush-platform/protocol/openid-connect/token`.
 
-O web pede o escopo `supervision.read` no login. O reconcile do mesmo deploy cria esse
+O web pede o escopo `supervision.read` no login.
+
+Os clientes de autorização de produto do `reader-state` (`bookrush-reader-state-s2s`) e do
+`social` (`bookrush-social-product-access-s2s`) são provisionados pelo renderizador do
+Keycloak por padrão (`KEYCLOAK_READER_STATE_CLIENT_ENABLED` e
+`KEYCLOAK_SOCIAL_PRODUCT_ACCESS_CLIENT_ENABLED`), cada um com o próprio segredo gerado pelo
+agente quando não existe. O conjunto completo de comunidade (`KEYCLOAK_COMMUNITY_CLIENTS_ENABLED`)
+continua separado, porque exige também os segredos de perfil e de comportamento. O reconcile do mesmo deploy cria esse
 escopo opcional antes da tela ir ao ar. Sem o escopo, o BFF recusa os dados com 403.
 Sem a leitura ligada, as seções mostram a mensagem de indisponibilidade.
 

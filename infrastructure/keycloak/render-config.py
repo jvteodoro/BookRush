@@ -38,7 +38,8 @@ SECRETS = {
 
 
 def add_reader_state_workload(source: pathlib.Path, realm: dict) -> None:
-    if os.environ.get("KEYCLOAK_READER_STATE_CLIENT_ENABLED", "false").lower() != "true":
+    # Product access for reader-state is part of the product: provisioned by default.
+    if os.environ.get("KEYCLOAK_READER_STATE_CLIENT_ENABLED", "true").lower() != "true":
         return
     secret_env = SECRETS["bookrush-reader-state-s2s"]
     if not os.environ.get(secret_env):
@@ -69,6 +70,28 @@ def add_content_workloads(source: pathlib.Path, realm: dict) -> None:
             raise SystemExit(f"{secret_env} ausente para {client_id}")
         if not any(existing["clientId"] == client_id for existing in clients):
             clients.append(client)
+
+
+def add_social_product_access(source: pathlib.Path, realm: dict) -> None:
+    # Only the social client, so the reconcile does not need the reader-profile and
+    # behavior secrets. The full community set stays behind KEYCLOAK_COMMUNITY_CLIENTS_ENABLED.
+    if os.environ.get("KEYCLOAK_SOCIAL_PRODUCT_ACCESS_CLIENT_ENABLED", "true").lower() != "true":
+        return
+    if os.environ.get("KEYCLOAK_COMMUNITY_CLIENTS_ENABLED", "false").lower() == "true":
+        return
+    secret_env = SECRETS["bookrush-social-product-access-s2s"]
+    if not os.environ.get(secret_env):
+        raise SystemExit(f"{secret_env} ausente para bookrush-social-product-access-s2s")
+    family = json.loads((source / "family" / "bookrush-platform.fragment.json").read_text(encoding="utf-8"))
+    fragment = json.loads((source / "family" / "community.fragment.json").read_text(encoding="utf-8"))
+    decision = next(scope for scope in family["clientScopes"] if scope["name"] == "product-access.evaluate")
+    scopes = realm.setdefault("clientScopes", [])
+    if not any(existing["name"] == decision["name"] for existing in scopes):
+        scopes.append(decision)
+    client = next(item for item in fragment["clients"] if item["clientId"] == "bookrush-social-product-access-s2s")
+    clients = realm.setdefault("clients", [])
+    if not any(existing["clientId"] == client["clientId"] for existing in clients):
+        clients.append(client)
 
 
 def add_community_workloads(source: pathlib.Path, realm: dict) -> None:
@@ -227,6 +250,7 @@ def main() -> int:
             add_reader_state_workload(source, data)
             add_content_workloads(source, data)
             add_community_workloads(source, data)
+            add_social_product_access(source, data)
         if data.get("realm") in ("bookrush", "bookrush-platform"):
             add_subscription_context(source, data)
             add_product_user_scopes(source, data)
