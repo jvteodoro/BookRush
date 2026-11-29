@@ -217,7 +217,7 @@ function MemberCard({
   const changed = !sameScopes(picked, supervision?.scopes);
 
   return (
-    <Card className="br-account-stat">
+    <div className="br-account-row">
       <span className="br-kicker">
         MEMBRO · {memberStateLabel(member.state).toUpperCase()}
       </span>
@@ -328,7 +328,7 @@ function MemberCard({
           Remover da família
         </Button>
       </div>
-    </Card>
+    </div>
   );
 }
 

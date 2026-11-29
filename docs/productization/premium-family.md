@@ -370,6 +370,12 @@ público (`https://bookrush.jteodoro.tec.br`), porque o navegador envia `Origin`
 requisições POST da aba Família e do checkout. Sem essa origem, o serviço responde
 `403 Invalid CORS request` e a ação falha na tela.
 
+## Tela de família (web)
+
+Cada membro é uma linha do painel de membros (`br-account-row`), separada por uma regra,
+sem cartão dentro de cartão. Os acessos são caixas de seleção com descrição, e os dados
+supervisionados ficam abaixo deles.
+
 ## Autorização de supervisão (protótipo)
 
 O titular autoriza o acompanhamento de um membro menor com
