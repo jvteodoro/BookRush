@@ -1206,6 +1206,11 @@ components:
                 type: string
                 nullable: true
                 enum: [REQUESTED, PENDING_VERIFICATION, ACTIVE, SUSPENDED]
+              grantId:
+                type: string
+                format: uuid
+                nullable: true
+                description: Id of the current grant. The reader services address supervised reading by this id.
               scopes:
                 type: array
                 items:

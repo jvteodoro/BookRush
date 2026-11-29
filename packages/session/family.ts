@@ -42,6 +42,8 @@ export type SupervisionScope =
 
 export type Supervision = {
   memberId: string;
+  /** Current grant id: the reader services address supervised reading by this id. */
+  grantId?: string | null;
   /** null when the age could not be verified. */
   minor: boolean | null;
   /** null when there is no current grant. */

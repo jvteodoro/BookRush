@@ -42,7 +42,8 @@ class FamilyStore {
   record HouseholdView(UUID id, String role, int additionalSeats, int occupiedOrReserved, List<Member> members,
                        List<Supervision> supervisions) {}
   /** Per member supervision summary for the holder. minor is null when the age could not be verified. */
-  record Supervision(UUID memberId, Boolean minor, String state, List<String> scopes, Instant effectiveUntil) {}
+  record Supervision(UUID memberId, Boolean minor, String state, List<String> scopes, Instant effectiveUntil,
+                     UUID grantId) {}
   enum MemberState { ACTIVE, SUSPENDED, REMOVED }
   record Member(UUID id, MemberState state, boolean delegationEnabled, long version, long permissionVersion) {}
   record Accepted(UUID membershipId, UUID householdId) {}
@@ -276,14 +277,14 @@ class FamilyStore {
 
   /** Every active or suspended member, with the age verdict and the current supervision grant if any. */
   private List<Supervision> supervisionSummaries(UUID household) {
-    record Row(UUID member, TechnicalIdentity identity, String state, String scopes, OffsetDateTime until) {}
+    record Row(UUID member, TechnicalIdentity identity, String state, String scopes, OffsetDateTime until, UUID grant) {}
     var rows = db.query("""
-        SELECT m.id AS member_id, m.identity_issuer, m.identity_subject, g.state,
+        SELECT m.id AS member_id, m.identity_issuer, m.identity_subject, g.state, g.id AS grant_id,
           array_to_string(g.requested_scopes, ',') AS scopes, g.effective_until
         FROM family.membership m
         JOIN family.household h ON h.id = m.household_id
         LEFT JOIN LATERAL (
-          SELECT state, requested_scopes, effective_until FROM family.supervision_grant sg
+          SELECT id, state, requested_scopes, effective_until FROM family.supervision_grant sg
           WHERE sg.guardian_issuer = h.owner_issuer AND sg.guardian_subject = h.owner_subject
             AND sg.minor_issuer = m.identity_issuer AND sg.minor_subject = m.identity_subject
             AND sg.state IN ('REQUESTED','PENDING_VERIFICATION','ACTIVE','SUSPENDED')
@@ -293,10 +294,10 @@ class FamilyStore {
         """, (row, n) -> new Row(row.getObject("member_id", UUID.class),
             new TechnicalIdentity(row.getString("identity_issuer"), row.getString("identity_subject")),
             row.getString("state"), row.getString("scopes"),
-            row.getObject("effective_until", OffsetDateTime.class)), household);
+            row.getObject("effective_until", OffsetDateTime.class), row.getObject("grant_id", UUID.class)), household);
     return rows.stream().map(row -> new Supervision(row.member(), minorOrNull(row.identity()), row.state(),
         row.scopes() == null ? List.of() : List.of(row.scopes().split(",")),
-        row.until() == null ? null : row.until().toInstant())).toList();
+        row.until() == null ? null : row.until().toInstant(), row.grant())).toList();
   }
 
   /** Null when the age facts are unavailable: the holder is then not offered an authorization. */

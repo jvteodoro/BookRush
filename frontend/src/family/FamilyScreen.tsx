@@ -53,28 +53,35 @@ async function loadActivity(
   const result: Record<string, MemberActivity> = {};
   await Promise.all(
     (family.supervisions ?? [])
-      .filter((item) => item.minor === true && item.state === "ACTIVE")
+      .filter(
+        (item) =>
+          item.minor === true &&
+          item.state === "ACTIVE" &&
+          Boolean(item.grantId),
+      )
       .map(async (item) => {
         const scopes = item.scopes;
+        // The reader services address supervised reading by the current grant id.
+        const grantId = item.grantId as string;
         const [books, days, comments] = await Promise.all([
           scopes.includes("BOOKS_ACCESSED")
             ? loadSupervisedSection<SupervisedBook>(
                 request,
-                item.memberId,
+                grantId,
                 "BOOKS_ACCESSED",
               )
             : undefined,
           scopes.includes("READING_ACTIVITY")
             ? loadSupervisedSection<SupervisedDay>(
                 request,
-                item.memberId,
+                grantId,
                 "READING_ACTIVITY",
               )
             : undefined,
           scopes.includes("COMMENTS")
             ? loadSupervisedSection<SupervisedComment>(
                 request,
-                item.memberId,
+                grantId,
                 "COMMENTS",
               )
             : undefined,
