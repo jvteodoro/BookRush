@@ -294,6 +294,26 @@ KEYCLOAK_ADMIN_CLIENT_SECRET="${live_admin_client_secret:-$configured_admin_clie
 BEHAVIOR_S2S_CLIENT_SECRET="${live_behavior_s2s_client_secret:-$configured_behavior_s2s_client_secret}"
 FEED_EXCERPTS_CLIENT_SECRET="${live_analytics_s2s_client_secret:-$configured_analytics_s2s_client_secret}"
 FEED_ANALYTICS_RANKING_CLIENT_SECRET="$FEED_EXCERPTS_CLIENT_SECRET"
+
+# Reader BFF supervision client: the live secret wins, so this deploy and the
+# Keycloak client always agree after reconcile (the agent generates it on a new
+# environment). The configured value is only a fallback when admin access is missing.
+live_reader_bff_supervision_secret=""
+configured_reader_bff_supervision_secret="${READER_BFF_SUPERVISION_CLIENT_SECRET:-}"
+if [[ -z "$configured_reader_bff_supervision_secret" ]]; then
+  configured_reader_bff_supervision_secret="$(awk -F= '$1 == "READER_BFF_SUPERVISION_CLIENT_SECRET" {sub(/^[^=]*=/, ""); print; exit}' /run/bookrush.env 2>/dev/null || true)"
+fi
+if [[ -n "$keycloak_admin_password" && "${KEYCLOAK_READING_SUPERVISION_ENABLED:-true}" == true ]]; then
+  live_reader_bff_supervision_secret="$(docker run --rm -i --network bookrush_bookrush \
+    -e KEYCLOAK_URL=http://keycloak:8080 \
+    -e KEYCLOAK_REALM=bookrush-platform \
+    -e KEYCLOAK_CLIENT_ID=bookrush-reader-bff-supervision-s2s \
+    -e KEYCLOAK_USER="$keycloak_admin_user" \
+    -e KEYCLOAK_PASSWORD="$keycloak_admin_password" \
+    python:3.12-slim python3 - < "$repo_dir/infrastructure/keycloak/read-client-secret.py" 2>/dev/null || true)"
+fi
+READER_BFF_SUPERVISION_CLIENT_SECRET="${live_reader_bff_supervision_secret:-$configured_reader_bff_supervision_secret}"
+export READER_BFF_SUPERVISION_CLIENT_SECRET
 if [[ "${FEED_PERSONALIZED_MODE:-ON}" == ON && -z "$BEHAVIOR_S2S_CLIENT_SECRET" ]]; then
   echo 'Não foi possível resolver o segredo vigente do cliente S2S do behavior-service.' >&2
   exit 1

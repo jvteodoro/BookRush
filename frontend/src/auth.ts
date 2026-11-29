@@ -30,7 +30,7 @@ const manager = new UserManager({
   silent_redirect_uri: `${origin}/auth/silent-callback`,
   response_type: "code",
   scope:
-    "openid profile email bookrush.catalog.read session.view family.invites",
+    "openid profile email bookrush.catalog.read session.view family.invites supervision.read",
   // Keep the session scoped to this browser profile, while allowing the
   // short-lived PKCE transaction to survive a callback opened in another tab.
   // oidc-client-ts removes the transaction after the callback is consumed.

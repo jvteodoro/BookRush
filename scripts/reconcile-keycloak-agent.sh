@@ -16,6 +16,15 @@ cleanup() { docker volume rm -f "$config_volume" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 docker volume create "$config_volume" >/dev/null
 
+# The reader BFF supervision client is provisioned by the same reconcile. On a
+# new environment no secret exists yet: generate one here. deploy-compose.sh
+# reads the live client secret back after reconcile, so the BFF follows the
+# value Keycloak actually holds, including on later deploys.
+if [[ "${KEYCLOAK_READING_SUPERVISION_ENABLED:-true}" == true && -z "${READER_BFF_SUPERVISION_CLIENT_SECRET:-}" ]]; then
+  READER_BFF_SUPERVISION_CLIENT_SECRET="$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"
+  export READER_BFF_SUPERVISION_CLIENT_SECRET
+fi
+
 # Keep secrets already provisioned in the persistent realm. The agent owns
 # the ingestion credential, but must not require or replace the existing
 # admin-service secret when it is intentionally unavailable to Jenkins.

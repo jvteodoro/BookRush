@@ -401,13 +401,22 @@ Com acompanhamento `ACTIVE`, a tela carrega os dados supervisionados dos escopos
 concedidos pelo BFF de leitura: `GET /api/v1/reader/supervision/{memberId}/history`
 (`scope=BOOKS_ACCESSED` ou `READING_ACTIVITY`) e `GET /api/v1/reader/supervision/{memberId}/comments`.
 O `memberId` é o id do membro na família. Os títulos vêm do catálogo público
-(`/api/v1/books/{id}`), sem token. Cada seção falha isoladamente. Os endpoints dependem
-dos flags `READER_STATE_SUPERVISION_ENABLED`, `READER_BFF_SUPERVISION_ENABLED`,
+(`/api/v1/books/{id}`), sem token. Cada seção falha isoladamente. A leitura supervisionada faz parte do produto e vem ligada por padrão. Os flags
+`READER_STATE_SUPERVISION_ENABLED`, `READER_BFF_SUPERVISION_ENABLED`,
 `READER_BFF_SUPERVISED_COMMENTS_ENABLED`, `SOCIAL_SUPERVISED_COMMENTS_ENABLED` e
-`KEYCLOAK_READING_SUPERVISION_ENABLED`, além de `READER_BFF_SUPERVISION_CLIENT_SECRET`.
-Sem eles, as seções mostram a mensagem de indisponibilidade. O escopo `supervision.read`
-não é pedido no login: o Keycloak só o aceita quando `KEYCLOAK_READING_SUPERVISION_ENABLED`
-está ativo. Ativar os flags exige pedir esse escopo no login do web no mesmo deploy.
+`KEYCLOAK_READING_SUPERVISION_ENABLED` têm padrão `true` no compose e no renderizador
+do Keycloak. Não há passo manual de ativação em ambientes novos.
+
+O cliente de serviço do BFF (`bookrush-reader-bff-supervision-s2s`, realm
+`bookrush-platform`) usa `READER_BFF_SUPERVISION_CLIENT_SECRET`. Se o ambiente não tem
+esse segredo, o reconcile do agente gera um. Depois do reconcile, o deploy lê o valor
+vivo do Keycloak e o entrega ao BFF, então os dois lados seguem o mesmo valor, inclusive
+nos deploys seguintes. O token do BFF usa o endereço interno
+`http://keycloak:8080/realms/bookrush-platform/protocol/openid-connect/token`.
+
+O web pede o escopo `supervision.read` no login. O reconcile do mesmo deploy cria esse
+escopo opcional antes da tela ir ao ar. Sem o escopo, o BFF recusa os dados com 403.
+Sem a leitura ligada, as seções mostram a mensagem de indisponibilidade.
 
 Encerrar o acompanhamento usa o estilo discreto (`ghost`), porque é uma ação que tira o
 acesso do menor, e pede confirmação antes de executar.

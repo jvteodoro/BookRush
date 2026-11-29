@@ -92,7 +92,8 @@ def add_community_workloads(source: pathlib.Path, realm: dict) -> None:
 
 
 def add_reading_supervision(source: pathlib.Path, realm: dict) -> None:
-    if os.environ.get("KEYCLOAK_READING_SUPERVISION_ENABLED", "false").lower() != "true":
+    # Reading supervision is part of the product: it is on unless explicitly turned off.
+    if os.environ.get("KEYCLOAK_READING_SUPERVISION_ENABLED", "true").lower() != "true":
         return
     fragment = json.loads((source / "family" / "reading-supervision.fragment.json").read_text(encoding="utf-8"))
     config = fragment[realm["realm"]]
