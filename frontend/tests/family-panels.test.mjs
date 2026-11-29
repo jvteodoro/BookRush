@@ -412,3 +412,24 @@ test("active supervision lets the holder change the scopes and saves only when t
     /<button[^>]*disabled=""[^>]*>Salvar acessos<\/button>/,
   );
 });
+
+test("holder is asked to sign in again when the session lacks the supervision scope", () => {
+  const withMinor = {
+    ...owner,
+    supervisions: [minor({ state: "ACTIVE", scopes: ["PRODUCT_ACCESS"] })],
+  };
+  const needed = render({
+    subscription: active,
+    household: withMinor,
+    reloginNeeded: true,
+    onRelogin: noop,
+  });
+  assert.match(needed, /Entrar novamente/);
+  const fine = render({
+    subscription: active,
+    household: withMinor,
+    reloginNeeded: false,
+    onRelogin: noop,
+  });
+  assert.doesNotMatch(fine, /Entrar novamente/);
+});

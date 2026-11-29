@@ -241,3 +241,30 @@ test("familyView decides the family screen state for every account situation", (
   assert.equal(family.familyView(free, member), "member");
   assert.equal(family.familyView(premium, member), "member");
 });
+
+test("token scope check reads the scope claim and fails closed", () => {
+  const encode = (claims) =>
+    `header.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.sig`;
+  const withScope = encode({ scope: "openid profile supervision.read" });
+  const without = encode({ scope: "openid profile family.invites" });
+  assert.equal(
+    family.tokenHasScope(withScope, family.supervisionReadScope),
+    true,
+  );
+  assert.equal(
+    family.tokenHasScope(without, family.supervisionReadScope),
+    false,
+  );
+  assert.equal(
+    family.tokenHasScope(undefined, family.supervisionReadScope),
+    false,
+  );
+  assert.equal(
+    family.tokenHasScope("not-a-jwt", family.supervisionReadScope),
+    false,
+  );
+});
+
+test("a denied supervised read tells the holder to sign in again", () => {
+  assert.match(family.activityMessage(403), /Entre novamente/);
+});

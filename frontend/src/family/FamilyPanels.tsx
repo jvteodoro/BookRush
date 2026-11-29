@@ -67,6 +67,9 @@ export type FamilyPanelsProps = {
   drafts: Record<string, SupervisionScope[]>;
   /** Supervised reading data for each member with an active supervision. */
   activity: Record<string, MemberActivity>;
+  /** The session lacks the supervision scope while a minor's data depends on it. */
+  reloginNeeded: boolean;
+  onRelogin: () => void;
   actions: FamilyActions;
 };
 
@@ -345,6 +348,8 @@ export function FamilyPanels({
   notice,
   drafts,
   activity,
+  reloginNeeded,
+  onRelogin,
   actions,
 }: FamilyPanelsProps) {
   const view = familyView(subscription, household);
@@ -514,6 +519,15 @@ export function FamilyPanels({
 
           <Card className="br-account-panel">
             <h2>Membros</h2>
+            {reloginNeeded && (
+              <Notice as="p" role="alert">
+                Sua sessão foi aberta antes da permissão de acompanhamento.
+                Entre novamente para ver os dados do menor.{" "}
+                <Button variant="secondary" onClick={onRelogin}>
+                  Entrar novamente
+                </Button>
+              </Notice>
+            )}
             {household.members.length === 0 && (
               <p className="br-muted">Nenhum membro ainda.</p>
             )}

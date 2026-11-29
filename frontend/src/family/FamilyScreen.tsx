@@ -14,6 +14,8 @@ import {
   respondToInvitation,
   authorizeSupervision,
   revokeSupervision,
+  supervisionReadScope,
+  tokenHasScope,
   updateSupervisionScopes,
   loadBookTitles,
   loadSupervisedSection,
@@ -110,6 +112,7 @@ export function FamilyScreen() {
   const [notice, setNotice] = useState("");
   const [drafts, setDrafts] = useState<Record<string, SupervisionScope[]>>({});
   const [activity, setActivity] = useState<Record<string, MemberActivity>>({});
+  const [scopeMissing, setScopeMissing] = useState(false);
 
   const refresh = useCallback(async () => {
     const current = await loadSubscription(request);
@@ -126,6 +129,11 @@ export function FamilyScreen() {
       family && !isMemberHousehold(family)
         ? await loadActivity(request, family)
         : {},
+    );
+    // A session opened before the supervision scope existed keeps its old token, and
+    // the minor's data then answers 403 until the holder signs in again.
+    setScopeMissing(
+      !tokenHasScope(await authClient.accessToken(), supervisionReadScope),
     );
   }, [request]);
 
@@ -282,6 +290,13 @@ export function FamilyScreen() {
     <FamilyPanels
       drafts={drafts}
       activity={activity}
+      reloginNeeded={
+        scopeMissing &&
+        (household?.supervisions ?? []).some(
+          (item) => item.minor === true && item.state === "ACTIVE",
+        )
+      }
+      onRelogin={() => void authClient.login("/")}
       subscription={subscription}
       household={household}
       invitations={invitations}

@@ -412,6 +412,25 @@ export type MemberActivity = {
   titles: Record<string, string>;
 };
 
+/** Scope the reader BFF needs to show a minor's supervised reading data. */
+export const supervisionReadScope = "supervision.read";
+
+/** Reads the scope claim of an access token without verifying it (display decisions only). */
+export function tokenHasScope(
+  token: string | undefined,
+  scope: string,
+): boolean {
+  if (!token) return false;
+  try {
+    const payload = token.split(".")[1];
+    const json = atob(payload.replace(/-/g, "+").replace(/_/g, "/"));
+    const claims = JSON.parse(json) as { scope?: string };
+    return (claims.scope ?? "").split(" ").includes(scope);
+  } catch {
+    return false;
+  }
+}
+
 const activityPath = (memberId: string, scope: SupervisionScope) => {
   const id = encodeURIComponent(memberId);
   return scope === "COMMENTS"
@@ -419,10 +438,10 @@ const activityPath = (memberId: string, scope: SupervisionScope) => {
     : `/api/v1/reader/supervision/${id}/history?scope=${scope}&limit=20`;
 };
 
-function activityMessage(status: number): string {
+export function activityMessage(status: number): string {
   switch (status) {
     case 403:
-      return "Você não tem permissão para ver esta informação.";
+      return "Você não tem permissão para ver esta informação. Entre novamente para atualizar sua sessão.";
     case 404:
       return "Esta informação não está disponível para este menor.";
     default:

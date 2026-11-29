@@ -380,6 +380,11 @@ Os carregamentos de dados supervisionados (`/api/v1/reader/supervision/{id}/hist
 `/comments`) ficam fora do gate global de sessão: uma falha nesses dados mostra a mensagem da
 seção, sem recarregar a sessão nem remontar o leitor (o que devolvia o usuário ao início).
 
+Uma sessão aberta antes do escopo `supervision.read` existir mantém o token antigo, e os
+dados do menor respondem 403. A aba verifica o escopo do token atual e, quando falta,
+mostra "Entre novamente", que inicia o login de novo (o Keycloak reemite o token com o
+escopo atual).
+
 ## Autorização de supervisão (protótipo)
 
 O titular autoriza o acompanhamento de um membro menor com
