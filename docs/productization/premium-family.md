@@ -386,7 +386,7 @@ mostra "Entre novamente", que inicia o login de novo (o Keycloak reemite o token
 escopo atual).
 
 A janela de leitura supervisionada (`POST /api/internal/v1/family/supervision/history-window`)
-recebe o id do membro na família, o mesmo que a tela usa. A família resolve esse membro
+aceita o id do membro na família, o mesmo que a tela usa, ou o id da concessão do próprio responsável. A família resolve esse membro
 apenas quando pertence a uma família do titular, e então usa a concessão atual desse menor
 para o escopo pedido. Antes, a busca usava o id da concessão, e por isso toda leitura
 supervisionada respondia 404.

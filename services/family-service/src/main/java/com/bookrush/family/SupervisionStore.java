@@ -387,6 +387,17 @@ class SupervisionStore {
    * resolves, then the guardian's current grant for that minor is checked for the scope.
    */
   ReadingWindow readingWindow(TechnicalIdentity guardian, UUID member, Scope scope) {
+    // A grant id the guardian owns keeps working as before; otherwise the id is a member id.
+    var owned = db.query(SELECT + "WHERE id=? AND guardian_issuer=? AND guardian_subject=?",
+        GRANT, member, guardian.issuer(), guardian.subject());
+    if (!owned.isEmpty()) {
+      var grant = owned.getFirst();
+      var facts = scope(guardian, grant.minor(), scope);
+      if (facts.allowed() && !member.equals(facts.grantId())) {
+        facts = Facts.denied("SUPERVISION_REQUIRED", clock.instant());
+      }
+      return new ReadingWindow(grant.minor(), facts);
+    }
     var minors = db.query("""
         SELECT m.identity_issuer, m.identity_subject FROM family.membership m
         JOIN family.household h ON h.id = m.household_id
