@@ -279,7 +279,8 @@ test("active supervision lists the granted scopes read-only and offers to end it
   assert.match(html, /Você acompanha: Acesso ao BookRush, Comentários/);
   assert.match(html, /Encerrar acompanhamento/);
   assert.doesNotMatch(html, /Autorizar com estes acessos/);
-  assert.match(html, /encerre o acompanhamento e autorize de novo/);
+  assert.match(html, /Salvar acessos/);
+  assert.match(html, /<input type="checkbox"[^>]*checked=""/);
 });
 
 test("active supervision shows the books, activity and comments the holder may see", () => {
@@ -359,9 +360,9 @@ test("scope data is not shown for scopes the holder did not grant", () => {
       supervisions: [minor({ state: "ACTIVE", scopes: ["PRODUCT_ACCESS"] })],
     },
   });
-  assert.doesNotMatch(html, /Livros acessados/);
-  assert.doesNotMatch(html, /Atividade de leitura/);
-  assert.doesNotMatch(html, /Comentários/);
+  assert.doesNotMatch(html, /<h4>Livros acessados<\/h4>/);
+  assert.doesNotMatch(html, /<h4>Atividade de leitura<\/h4>/);
+  assert.doesNotMatch(html, /<h4>Comentários<\/h4>/);
 });
 
 test("active supervision without product access warns that the minor stays blocked", () => {
@@ -381,4 +382,33 @@ test("active supervision without product access warns that the minor stays block
     },
   });
   assert.doesNotMatch(ok, /continua bloqueado/);
+});
+
+test("active supervision lets the holder change the scopes and saves only when they differ", () => {
+  const activeMinor = {
+    ...owner,
+    supervisions: [
+      minor({
+        state: "ACTIVE",
+        scopes: ["PRODUCT_ACCESS", "COMMENTS"],
+        effectiveUntil: "2028-05-05T00:00:00Z",
+      }),
+    ],
+  };
+  const unchanged = render({ subscription: active, household: activeMinor });
+  assert.match(unchanged, /Salvar acessos<\/button>/);
+  assert.match(
+    unchanged,
+    /<button[^>]*disabled=""[^>]*>Salvar acessos<\/button>/,
+  );
+  const changed = render({
+    subscription: active,
+    household: activeMinor,
+    drafts: { [minorId]: ["PRODUCT_ACCESS", "BOOKS_ACCESSED"] },
+  });
+  assert.match(changed, /<button[^>]*>Salvar acessos<\/button>/);
+  assert.doesNotMatch(
+    changed,
+    /<button[^>]*disabled=""[^>]*>Salvar acessos<\/button>/,
+  );
 });

@@ -45,6 +45,7 @@ export type FamilyActions = {
   removeMember: (member: Member) => void;
   toggleScope: (memberId: string, scope: SupervisionScope) => void;
   authorizeSupervision: (member: Member) => void;
+  saveScopes: (member: Member) => void;
   revokeSupervision: (member: Member) => void;
   invite: () => void;
   setRecipientCode: (value: string) => void;
@@ -72,12 +73,15 @@ export type FamilyPanelsProps = {
 const dateTime = (value: string) => new Date(value).toLocaleString("pt-BR");
 const date = (value: string) => new Date(value).toLocaleDateString("pt-BR");
 
-/** The scopes the holder would authorize now: the picked ones, or the required one alone. */
+/** The scopes the holder has picked for a member: the draft, else the current grant, else the required one. */
 function pickedScopes(
   drafts: Record<string, SupervisionScope[]>,
   memberId: string,
+  granted: SupervisionScope[] | undefined,
 ): SupervisionScope[] {
-  const picked = drafts[memberId] ?? [requiredSupervisionScope];
+  const picked =
+    drafts[memberId] ??
+    (granted && granted.length > 0 ? granted : [requiredSupervisionScope]);
   return picked.includes(requiredSupervisionScope)
     ? picked
     : [requiredSupervisionScope, ...picked];
@@ -181,6 +185,16 @@ function SupervisedData({
   );
 }
 
+function sameScopes(
+  left: SupervisionScope[],
+  right: SupervisionScope[] | undefined,
+): boolean {
+  if (!right) return false;
+  return (
+    left.length === right.length && left.every((scope) => right.includes(scope))
+  );
+}
+
 function MemberCard({
   member,
   supervision,
@@ -200,6 +214,7 @@ function MemberCard({
   const granted = supervision?.scopes ?? [];
   const isActive = supervision?.state === "ACTIVE";
   const hasGrant = Boolean(supervision?.state);
+  const changed = !sameScopes(picked, supervision?.scopes);
 
   return (
     <Card className="br-account-stat">
@@ -231,64 +246,64 @@ function MemberCard({
         <>
           <h3>Menor de idade</h3>
           <p>{supervisionStatusText(supervision, date)}</p>
+          {isActive && (
+            <p className="br-muted">
+              Você acompanha:{" "}
+              {granted.map((scope) => scopeLabel(scope)).join(", ")}.
+            </p>
+          )}
+          {isActive && !granted.includes(requiredSupervisionScope) && (
+            <Notice as="p" role="alert">
+              Sem acesso ao BookRush: o menor continua bloqueado. Marque Acesso
+              ao BookRush e salve os acessos.
+            </Notice>
+          )}
 
-          {isActive ? (
-            <>
-              <p className="br-muted">
-                Você acompanha:{" "}
-                {granted.map((scope) => scopeLabel(scope)).join(", ")}.
-              </p>
-              {!granted.includes(requiredSupervisionScope) && (
-                <Notice as="p" role="alert">
-                  Sem acesso ao BookRush: o menor continua bloqueado. Encerre o
-                  acompanhamento e autorize de novo, incluindo Acesso ao
-                  BookRush.
-                </Notice>
-              )}
-              <SupervisedData scopes={granted} activity={activity} />
-              <p className="br-muted">
-                Para mudar os acessos, encerre o acompanhamento e autorize de
-                novo.
-              </p>
-            </>
-          ) : (
-            <fieldset disabled={busy || !active}>
-              <legend>Acessos que você autoriza</legend>
-              {supervisionScopes.map((scope) => {
-                const required = scope.value === requiredSupervisionScope;
-                return (
-                  <label key={scope.value} className="br-account-actions">
-                    <input
-                      type="checkbox"
-                      checked={required || picked.includes(scope.value)}
-                      disabled={required}
-                      onChange={() =>
-                        actions.toggleScope(member.id, scope.value)
-                      }
-                    />
-                    <span>
-                      <strong>{scope.label}</strong>
-                      <br />
-                      <span className="br-muted">{scope.description}</span>
-                    </span>
-                  </label>
-                );
-              })}
-              <div className="br-account-actions">
+          <fieldset disabled={busy || !active}>
+            <legend>Acessos que você autoriza</legend>
+            {supervisionScopes.map((scope) => {
+              const required = scope.value === requiredSupervisionScope;
+              return (
+                <label key={scope.value} className="br-account-actions">
+                  <input
+                    type="checkbox"
+                    checked={required || picked.includes(scope.value)}
+                    disabled={required}
+                    onChange={() => actions.toggleScope(member.id, scope.value)}
+                  />
+                  <span>
+                    <strong>{scope.label}</strong>
+                    <br />
+                    <span className="br-muted">{scope.description}</span>
+                  </span>
+                </label>
+              );
+            })}
+            <div className="br-account-actions">
+              {isActive ? (
+                <Button
+                  disabled={busy || !active || !changed}
+                  onClick={() => actions.saveScopes(member)}
+                >
+                  Salvar acessos
+                </Button>
+              ) : (
                 <Button
                   disabled={busy || !active}
                   onClick={() => actions.authorizeSupervision(member)}
                 >
                   Autorizar com estes acessos
                 </Button>
-              </div>
-              {!active && (
-                <p className="br-muted">
-                  Só é possível autorizar membros ativos.
-                </p>
               )}
-            </fieldset>
-          )}
+            </div>
+            {!active && (
+              <p className="br-muted">
+                Só é possível autorizar membros ativos.
+              </p>
+            )}
+          </fieldset>
+
+          {isActive && <SupervisedData scopes={granted} activity={activity} />}
 
           {hasGrant && (
             <div className="br-account-actions">
@@ -507,7 +522,11 @@ export function FamilyPanels({
                 key={item.id}
                 member={item}
                 supervision={supervisionFor(household, item.id)}
-                picked={pickedScopes(drafts, item.id)}
+                picked={pickedScopes(
+                  drafts,
+                  item.id,
+                  supervisionFor(household, item.id)?.scopes,
+                )}
                 activity={activity[item.id]}
                 busy={busy}
                 actions={actions}

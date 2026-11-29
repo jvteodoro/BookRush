@@ -406,8 +406,10 @@ está ativo. Ativar os flags exige pedir esse escopo no login do web no mesmo de
 Encerrar o acompanhamento usa o estilo discreto (`ghost`), porque é uma ação que tira o
 acesso do menor, e pede confirmação antes de executar.
 
-Para mudar os acessos de um acompanhamento ativo, a tela pede que o titular encerre e
-autorize de novo. A autorização vale a partir de cerca de um minuto depois da confirmação.
+O titular pode mudar os acessos de um acompanhamento ativo com
+`PUT .../members/{memberId}/supervision/scopes` (corpo `{"scopes": [...]}`, `Idempotency-Key`,
+resposta 202). `PRODUCT_ACCESS` é sempre incluído. A mudança é registrada no histórico
+como `SupervisionScopesUpdated`. A autorização vale a partir de cerca de um minuto depois da confirmação.
 
 ## Operação do host
 

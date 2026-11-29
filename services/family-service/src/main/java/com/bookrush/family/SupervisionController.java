@@ -68,6 +68,17 @@ class SupervisionController {
         body == null ? null : body.scopes(), key);
   }
 
+  @PutMapping("/api/v1/family/{household}/members/{member}/supervision/scopes")
+  @ResponseStatus(HttpStatus.ACCEPTED)
+  Receipt updateScopes(@AuthenticationPrincipal Jwt token, @PathVariable UUID household,
+      @PathVariable UUID member, @RequestHeader("Idempotency-Key") UUID key,
+      @RequestBody ApprovalBody body) {
+    if (!simulatedApprovalEnabled(environment)) {
+      throw FamilyProblem.forbidden("SIMULATION_DISABLED");
+    }
+    return store.simulatedUpdateScopes(actor(token), household, member, body.scopes(), key);
+  }
+
   @DeleteMapping("/api/v1/family/{household}/members/{member}/supervision")
   @ResponseStatus(HttpStatus.ACCEPTED)
   Receipt simulatedRevoke(@AuthenticationPrincipal Jwt token, @PathVariable UUID household,

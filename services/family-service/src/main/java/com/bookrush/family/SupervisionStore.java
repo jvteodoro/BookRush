@@ -39,7 +39,7 @@ class SupervisionStore {
     }
   }
   enum Scope { PRODUCT_ACCESS, BOOKS_ACCESSED, READING_ACTIVITY, COMMENTS }
-  enum Action { REVIEW, APPROVE, REJECT, SUSPEND, REVOKE, CONTEST, REDUCE }
+  enum Action { REVIEW, APPROVE, REJECT, SUSPEND, REVOKE, CONTEST, REDUCE, UPDATE_SCOPES }
 
   record Grant(UUID id, TechnicalIdentity guardian, TechnicalIdentity minor, State state,
                Set<Scope> requested, Set<Scope> scopes, Instant effectiveFrom, Instant effectiveUntil,
@@ -171,6 +171,17 @@ class SupervisionStore {
         new Change(Action.APPROVE, pending.version(), scopes, from, until, verification), key);
   }
 
+  /** The household owner changes the scopes of an active supervision, keeping PRODUCT_ACCESS. */
+  @Transactional
+  Receipt simulatedUpdateScopes(TechnicalIdentity guardian, UUID household, UUID member, Set<Scope> scopes, UUID key) {
+    TechnicalIdentity minor = activeMinorOf(guardian, household, member);
+    var open = openGrant(guardian, minor).orElseThrow(() -> FamilyProblem.missing("RESOURCE_NOT_FOUND"));
+    Set<Scope> chosen = new java.util.HashSet<>(scopes == null ? Set.of() : scopes);
+    chosen.add(Scope.PRODUCT_ACCESS);
+    return change(guardian, open.id(), guardian, minor,
+        new Change(Action.UPDATE_SCOPES, open.version(), Set.copyOf(chosen), null, null, null), key);
+  }
+
   /** The household owner revokes the current supervision of an active minor member. */
   @Transactional
   Receipt simulatedRevoke(TechnicalIdentity guardian, UUID household, UUID member, UUID key) {
@@ -257,14 +268,16 @@ class SupervisionStore {
       }
       scopes = command.scopes();
       reference = command.verificationRef();
-    } else if (command.action() == Action.REDUCE) {
+    } else if (command.action() == Action.REDUCE || command.action() == Action.UPDATE_SCOPES) {
       scopes = command.scopes();
     }
+    // An update may widen the scopes too, so the requested set follows the new scopes.
+    var requested = command.action() == Action.UPDATE_SCOPES ? command.scopes() : current.requested();
     long version = current.version() + 1;
     db.update("""
-        UPDATE family.supervision_grant SET state=?, scopes=string_to_array(?, ','), effective_from=?, effective_until=?,
-            verification_ref=?, version=?, updated_at=? WHERE id=?
-        """, next.name(), encode(scopes), utc(from), utc(until), reference, version, utc(now), id);
+        UPDATE family.supervision_grant SET state=?, scopes=string_to_array(?, ','), requested_scopes=string_to_array(?, ','),
+            effective_from=?, effective_until=?, verification_ref=?, version=?, updated_at=? WHERE id=?
+        """, next.name(), encode(scopes), encode(requested), utc(from), utc(until), reference, version, utc(now), id);
     db.update("""
         INSERT INTO family.supervision_command(grant_id, request_id, fingerprint, version, state) VALUES (?,?,?,?,?)
         """, id, key, details, version, next.name());
@@ -276,6 +289,7 @@ class SupervisionStore {
       case SUSPEND -> "SupervisionSuspended";
       case CONTEST -> "SupervisionContested";
       case REDUCE -> "SupervisionScopesReduced";
+      case UPDATE_SCOPES -> "SupervisionScopesUpdated";
     }, true);
     return new Receipt(id, next, version);
   }
@@ -285,7 +299,8 @@ class SupervisionStore {
     boolean pending = state == State.REQUESTED || state == State.PENDING_VERIFICATION;
     boolean window = command.effectiveFrom() != null || command.effectiveUntil() != null;
     if (command.action() != Action.APPROVE && (window || command.verificationRef() != null)
-        || command.action() != Action.APPROVE && command.action() != Action.REDUCE && !command.scopes().isEmpty()) {
+        || command.action() != Action.APPROVE && command.action() != Action.REDUCE
+            && command.action() != Action.UPDATE_SCOPES && !command.scopes().isEmpty()) {
       throw FamilyProblem.conflict("SUPERVISION_COMMAND_INVALID");
     }
     return switch (command.action()) {
@@ -299,6 +314,8 @@ class SupervisionStore {
       case REDUCE -> require((state == State.ACTIVE || state == State.SUSPENDED)
           && !command.scopes().isEmpty() && current.scopes().containsAll(command.scopes())
           && command.scopes().size() < current.scopes().size(), state);
+      case UPDATE_SCOPES -> require(state == State.ACTIVE && command.scopes().contains(Scope.PRODUCT_ACCESS)
+          && !command.scopes().equals(current.scopes()), State.ACTIVE);
       case REVOKE -> State.REVOKED;
     };
   }

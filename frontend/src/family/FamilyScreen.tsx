@@ -14,6 +14,7 @@ import {
   respondToInvitation,
   authorizeSupervision,
   revokeSupervision,
+  updateSupervisionScopes,
   loadBookTitles,
   loadSupervisedSection,
   requiredSupervisionScope,
@@ -194,7 +195,14 @@ export function FamilyScreen() {
     toggleScope: (memberId: string, scope: SupervisionScope) =>
       setDrafts((current) => {
         if (scope === requiredSupervisionScope) return current;
-        const picked = current[memberId] ?? [requiredSupervisionScope];
+        const granted = household?.supervisions?.find(
+          (item) => item.memberId === memberId,
+        )?.scopes;
+        const picked =
+          current[memberId] ??
+          (granted && granted.length > 0
+            ? granted
+            : [requiredSupervisionScope]);
         const next = picked.includes(scope)
           ? picked.filter((item) => item !== scope)
           : [...picked, scope];
@@ -202,11 +210,29 @@ export function FamilyScreen() {
       }),
     authorizeSupervision: (member: Household["members"][number]) => {
       if (!household) return;
-      const scopes = drafts[member.id] ?? [requiredSupervisionScope];
+      const granted = household.supervisions?.find(
+        (item) => item.memberId === member.id,
+      )?.scopes;
+      const scopes =
+        drafts[member.id] ??
+        (granted && granted.length > 0 ? granted : [requiredSupervisionScope]);
       void run(
         () => authorizeSupervision(request, household.id, member.id, scopes),
         "Acompanhamento autorizado. O acesso do menor começa em cerca de um minuto.",
       );
+    },
+    saveScopes: (member: Household["members"][number]) => {
+      if (!household) return;
+      const scopes = drafts[member.id];
+      if (!scopes) return;
+      void run(async () => {
+        await updateSupervisionScopes(request, household.id, member.id, scopes);
+        setDrafts((current) => {
+          const next = { ...current };
+          delete next[member.id];
+          return next;
+        });
+      }, "Acessos atualizados. A mudança vale a partir de agora.");
     },
     revokeSupervision: (member: Household["members"][number]) => {
       if (!household) return;

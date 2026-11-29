@@ -480,3 +480,27 @@ export async function loadBookTitles(
     entries.filter((entry): entry is [string, string] => entry !== null),
   );
 }
+
+/** Holder changes the scopes of an active supervision. PRODUCT_ACCESS is always kept. */
+export async function updateSupervisionScopes(
+  request: Request,
+  householdId: string,
+  memberId: string,
+  scopes: SupervisionScope[],
+  init?: RequestInit,
+): Promise<void> {
+  const response = await request(
+    `/api/v1/family/${encodeURIComponent(householdId)}/members/${encodeURIComponent(memberId)}/supervision/scopes`,
+    {
+      ...init,
+      method: "PUT",
+      headers: {
+        ...(init?.headers as Record<string, string> | undefined),
+        "Content-Type": "application/json",
+        "Idempotency-Key": newIdempotencyKey(),
+      },
+      body: JSON.stringify({ scopes }),
+    },
+  );
+  if (!response.ok) throw new Error(familyMessage(response.status));
+}
