@@ -401,11 +401,16 @@ Com acompanhamento `ACTIVE`, a tela carrega os dados supervisionados dos escopos
 concedidos pelo BFF de leitura: `GET /api/v1/reader/supervision/{memberId}/history`
 (`scope=BOOKS_ACCESSED` ou `READING_ACTIVITY`) e `GET /api/v1/reader/supervision/{memberId}/comments`.
 O `memberId` é o id do membro na família. Os títulos vêm do catálogo público
-(`/api/v1/books/{id}`), sem token. Cada seção falha isoladamente. A leitura supervisionada faz parte do produto e vem ligada por padrão. Os flags
-`READER_STATE_SUPERVISION_ENABLED`, `READER_BFF_SUPERVISION_ENABLED`,
-`READER_BFF_SUPERVISED_COMMENTS_ENABLED`, `SOCIAL_SUPERVISED_COMMENTS_ENABLED` e
-`KEYCLOAK_READING_SUPERVISION_ENABLED` têm padrão `true` no compose e no renderizador
-do Keycloak. Não há passo manual de ativação em ambientes novos.
+(`/api/v1/books/{id}`), sem token. Cada seção falha isoladamente. A leitura supervisionada do BFF e o cliente Keycloak vêm ligados por padrão:
+`READER_BFF_SUPERVISION_ENABLED`, `READER_BFF_SUPERVISED_COMMENTS_ENABLED` e
+`KEYCLOAK_READING_SUPERVISION_ENABLED` têm padrão `true` no compose e no renderizador do
+Keycloak. Os controladores de leitura do `reader-state-service` e do `social-service`
+(`READER_STATE_SUPERVISION_ENABLED` e `SOCIAL_SUPERVISED_COMMENTS_ENABLED`) continuam com
+padrão `false`: eles exigem a autorização de acesso ao produto
+(`bookrush.security.product-access`), que está desligada nesses serviços. Ligá-la muda a
+regra de acesso de todas as rotas de leitura de menores e só deve acontecer por decisão
+explícita de produto, com as credenciais de `READER_STATE_PRODUCT_ACCESS_*` e de
+`COMMUNITY_PRODUCT_ACCESS_*` provisionadas.
 
 O cliente de serviço do BFF (`bookrush-reader-bff-supervision-s2s`, realm
 `bookrush-platform`) usa `READER_BFF_SUPERVISION_CLIENT_SECRET`. Se o ambiente não tem
