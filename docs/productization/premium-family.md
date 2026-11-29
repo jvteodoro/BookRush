@@ -399,8 +399,9 @@ O `memberId` é o id do membro na família. Os títulos vêm do catálogo públi
 dos flags `READER_STATE_SUPERVISION_ENABLED`, `READER_BFF_SUPERVISION_ENABLED`,
 `READER_BFF_SUPERVISED_COMMENTS_ENABLED`, `SOCIAL_SUPERVISED_COMMENTS_ENABLED` e
 `KEYCLOAK_READING_SUPERVISION_ENABLED`, além de `READER_BFF_SUPERVISION_CLIENT_SECRET`.
-Sem eles, as seções mostram a mensagem de indisponibilidade. O web pede o escopo
-`supervision.read` no login.
+Sem eles, as seções mostram a mensagem de indisponibilidade. O escopo `supervision.read`
+não é pedido no login: o Keycloak só o aceita quando `KEYCLOAK_READING_SUPERVISION_ENABLED`
+está ativo. Ativar os flags exige pedir esse escopo no login do web no mesmo deploy.
 
 Para mudar os acessos de um acompanhamento ativo, a tela pede que o titular encerre e
 autorize de novo. A autorização vale a partir de cerca de um minuto depois da confirmação.
