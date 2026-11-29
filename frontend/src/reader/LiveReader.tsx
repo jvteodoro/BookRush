@@ -520,7 +520,7 @@ export function LiveReader({
           onDiscover={() => navigate("feed")}
         />
       ) : tab === "family" ? (
-        <FamilyScreen onClose={() => navigate("feed")} />
+        <FamilyScreen />
       ) : ["plant", "profile", "privacy", "admin", "publisher"].includes(
           tab,
         ) ? (

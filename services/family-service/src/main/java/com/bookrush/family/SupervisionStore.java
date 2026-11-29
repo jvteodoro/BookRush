@@ -18,6 +18,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -129,12 +130,53 @@ class SupervisionStore {
   }
 
   /**
-   * The household owner requests and approves supervision of an active minor member, with the
-   * PRODUCT_ACCESS scope until the minor reaches adulthood. The approval is recorded with a
-   * simulated verification reference.
+   * The household owner requests and approves supervision of an active minor member for the
+   * requested scopes (PRODUCT_ACCESS by default) until the minor reaches adulthood. An existing
+   * pending request is approved with the intersection of its scopes and the requested ones.
    */
   @Transactional
-  Receipt simulatedApproval(TechnicalIdentity guardian, UUID household, UUID member, UUID key) {
+  Receipt simulatedApproval(TechnicalIdentity guardian, UUID household, UUID member, Set<Scope> asked, UUID key) {
+    TechnicalIdentity minor = activeMinorOf(guardian, household, member);
+    var target = ages.read(minor);
+    if (!target.is(AgePolicy.State.MINOR)) {
+      throw FamilyProblem.forbidden("TARGET_NOT_ELIGIBLE");
+    }
+    // The store re-reads the clock when approving, so the window starts shortly in the future.
+    Instant from = clock.instant().plusSeconds(60).truncatedTo(ChronoUnit.MICROS);
+    Instant until = target.age().adultFrom();
+    Set<Scope> wanted = asked == null || asked.isEmpty() ? Set.of(Scope.PRODUCT_ACCESS) : asked;
+    var open = openGrant(guardian, minor);
+    if (open.isPresent() && open.get().state() == State.ACTIVE) {
+      return open.get();
+    }
+    Receipt pending;
+    Set<Scope> scopes;
+    if (open.isEmpty()) {
+      scopes = wanted;
+      pending = request(guardian, minor, scopes, key);
+    } else {
+      pending = open.get();
+      Set<Scope> requested = requestedScopes(pending.id());
+      scopes = requested.stream().filter(wanted::contains).collect(Collectors.toUnmodifiableSet());
+      if (scopes.isEmpty()) {
+        throw FamilyProblem.conflict("SUPERVISION_COMMAND_INVALID");
+      }
+    }
+    UUID verification = UUID.nameUUIDFromBytes(("simulated-approval:" + key).getBytes(StandardCharsets.UTF_8));
+    return change(guardian, pending.id(), guardian, minor,
+        new Change(Action.APPROVE, pending.version(), scopes, from, until, verification), key);
+  }
+
+  /** The household owner revokes the current supervision of an active minor member. */
+  @Transactional
+  Receipt simulatedRevoke(TechnicalIdentity guardian, UUID household, UUID member, UUID key) {
+    TechnicalIdentity minor = activeMinorOf(guardian, household, member);
+    var open = openGrant(guardian, minor).orElseThrow(() -> FamilyProblem.missing("RESOURCE_NOT_FOUND"));
+    return change(guardian, open.id(), guardian, minor,
+        new Change(Action.REVOKE, open.version(), Set.of(), null, null, null), key);
+  }
+
+  private TechnicalIdentity activeMinorOf(TechnicalIdentity guardian, UUID household, UUID member) {
     var minors = db.query("""
         SELECT m.identity_issuer, m.identity_subject FROM family.membership m
         JOIN family.household h ON h.id = m.household_id
@@ -144,38 +186,23 @@ class SupervisionStore {
     if (minors.isEmpty()) {
       throw FamilyProblem.missing("RESOURCE_NOT_FOUND");
     }
-    TechnicalIdentity minor = minors.getFirst();
-    var target = ages.read(minor);
-    if (!target.is(AgePolicy.State.MINOR)) {
-      throw FamilyProblem.forbidden("TARGET_NOT_ELIGIBLE");
-    }
-    // The store re-reads the clock when approving, so the window starts shortly in the future.
-    Instant from = clock.instant().plusSeconds(60).truncatedTo(ChronoUnit.MICROS);
-    Instant until = target.age().adultFrom();
-    var open = db.query("""
+    return minors.getFirst();
+  }
+
+  private Optional<Receipt> openGrant(TechnicalIdentity guardian, TechnicalIdentity minor) {
+    return db.query("""
         SELECT id, state, version FROM family.supervision_grant
         WHERE guardian_issuer=? AND guardian_subject=? AND minor_issuer=? AND minor_subject=?
-          AND state IN ('REQUESTED','ACTIVE') ORDER BY created_at DESC, id LIMIT 1
+          AND state IN ('REQUESTED','PENDING_VERIFICATION','ACTIVE','SUSPENDED') ORDER BY created_at DESC, id LIMIT 1
         """, (row, n) -> new Receipt(row.getObject("id", UUID.class), State.valueOf(row.getString("state")),
-            row.getLong("version")), guardian.issuer(), guardian.subject(), minor.issuer(), minor.subject());
-    if (!open.isEmpty() && open.getFirst().state() == State.ACTIVE) {
-      return open.getFirst();
-    }
-    Set<Scope> scopes;
-    Receipt pending;
-    if (open.isEmpty()) {
-      scopes = Set.of(Scope.PRODUCT_ACCESS);
-      pending = request(guardian, minor, scopes, key);
-    } else {
-      // An existing pending request is approved with the scopes the guardian already asked for.
-      pending = open.getFirst();
-      String asked = db.queryForObject("SELECT array_to_string(requested_scopes, ',') FROM family.supervision_grant WHERE id=?",
-          String.class, pending.id());
-      scopes = Arrays.stream(asked.split(",")).map(Scope::valueOf).collect(Collectors.toUnmodifiableSet());
-    }
-    UUID verification = UUID.nameUUIDFromBytes(("simulated-approval:" + key).getBytes(StandardCharsets.UTF_8));
-    return change(guardian, pending.id(), guardian, minor,
-        new Change(Action.APPROVE, pending.version(), scopes, from, until, verification), key);
+            row.getLong("version")), guardian.issuer(), guardian.subject(), minor.issuer(), minor.subject())
+        .stream().findFirst();
+  }
+
+  private Set<Scope> requestedScopes(UUID grant) {
+    String asked = db.queryForObject("SELECT array_to_string(requested_scopes, ',') FROM family.supervision_grant WHERE id=?",
+        String.class, grant);
+    return Arrays.stream(asked.split(",")).map(Scope::valueOf).collect(Collectors.toUnmodifiableSet());
   }
 
   @Transactional

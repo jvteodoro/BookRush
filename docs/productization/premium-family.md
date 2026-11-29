@@ -375,9 +375,18 @@ requisições POST da aba Família e do checkout. Sem essa origem, o serviço re
 O titular autoriza o acompanhamento de um membro menor com
 `POST /api/v1/family/{householdId}/members/{memberId}/supervision`. A rota exige
 `family.manage`, confirma que o titular é dono da família e que o membro está ativo,
-e registra a solicitação e a aprovação com escopo `PRODUCT_ACCESS` até o menor
-completar a maioridade. Ela fica ativa por `FAMILY_SUPERVISION_SIMULATED_APPROVAL`
-(padrão `true` no Compose) e serve ao protótipo, sem verificação de responsabilidade.
+e registra a solicitação e a aprovação para os escopos escolhidos no corpo
+`{"scopes": [...]}` (padrão `PRODUCT_ACCESS`) até o menor completar a maioridade.
+Um pedido pendente é aprovado com a interseção entre seus escopos e os escolhidos.
+`DELETE` no mesmo caminho revoga o acompanhamento atual (exige `family.manage`,
+`Idempotency-Key` e responde 202). Ambas as rotas ficam ativas por
+`FAMILY_SUPERVISION_SIMULATED_APPROVAL` (padrão `true` no Compose) e servem ao
+protótipo, sem verificação de responsabilidade.
+
+O titular vê em `GET /api/v1/family/me` a lista `supervisions` com estado
+(`REQUESTED`, `PENDING_VERIFICATION`, `ACTIVE`, `SUSPENDED`), escopos e validade de
+cada membro ativo. Os escopos disponíveis são `PRODUCT_ACCESS`, `BOOKS_ACCESSED`,
+`READING_ACTIVITY` e `COMMENTS`. Membros veem apenas a própria participação.
 
 ## Operação do host
 

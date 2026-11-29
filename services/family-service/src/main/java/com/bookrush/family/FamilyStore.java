@@ -38,7 +38,9 @@ class FamilyStore {
 
   record Address(String code, Instant expiresAt) {}
   record Household(UUID id) {}
-  record HouseholdView(UUID id, String role, int additionalSeats, int occupiedOrReserved, List<Member> members) {}
+  record HouseholdView(UUID id, String role, int additionalSeats, int occupiedOrReserved, List<Member> members,
+                       List<Supervision> supervisions) {}
+  record Supervision(UUID memberId, String state, List<String> scopes, Instant effectiveUntil) {}
   enum MemberState { ACTIVE, SUSPENDED, REMOVED }
   record Member(UUID id, MemberState state, boolean delegationEnabled, long version, long permissionVersion) {}
   record Accepted(UUID membershipId, UUID householdId) {}
@@ -106,7 +108,21 @@ class FamilyStore {
     if (!owned.isEmpty()) {
       UUID id = owned.getFirst();
       var members = members(owner, id);
-      return new HouseholdView(id, "OWNER", ADDITIONAL_SEATS, members.size() + reservationCount(id, now()), members);
+      var supervisions = db.query("""
+          SELECT DISTINCT ON (m.id) m.id AS member_id, g.state, array_to_string(g.requested_scopes, ',') AS scopes,
+            g.effective_until
+          FROM family.membership m
+          JOIN family.household h ON h.id = m.household_id
+          JOIN family.supervision_grant g ON g.guardian_issuer = h.owner_issuer AND g.guardian_subject = h.owner_subject
+            AND g.minor_issuer = m.identity_issuer AND g.minor_subject = m.identity_subject
+          WHERE h.id = ? AND m.state = 'ACTIVE' AND g.state IN ('REQUESTED','PENDING_VERIFICATION','ACTIVE','SUSPENDED')
+          ORDER BY m.id, g.created_at DESC
+          """, (row, n) -> new Supervision(row.getObject("member_id", UUID.class), row.getString("state"),
+              List.of(row.getString("scopes").split(",")),
+              row.getObject("effective_until", OffsetDateTime.class) == null ? null
+                  : row.getObject("effective_until", OffsetDateTime.class).toInstant()), id);
+      return new HouseholdView(id, "OWNER", ADDITIONAL_SEATS, members.size() + reservationCount(id, now()), members,
+          supervisions);
     }
     // Members see their household without the holder-only member list.
     var memberOf = db.queryForList("""
@@ -117,7 +133,7 @@ class FamilyStore {
     int active = db.queryForObject("""
         SELECT count(*) FROM family.membership WHERE household_id = ? AND state IN ('ACTIVE','SUSPENDED')
         """, Integer.class, id);
-    return new HouseholdView(id, "MEMBER", ADDITIONAL_SEATS, active + reservationCount(id, now()), List.of());
+    return new HouseholdView(id, "MEMBER", ADDITIONAL_SEATS, active + reservationCount(id, now()), List.of(), List.of());
   }
 
   Address address(TechnicalIdentity recipient) {

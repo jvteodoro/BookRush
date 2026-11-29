@@ -54,14 +54,28 @@ class SupervisionController {
     return store.request(actor(token), identity(request.minor()), request.scopes(), key);
   }
 
+  record ApprovalBody(Set<@NotNull Scope> scopes) {}
+
   @PostMapping("/api/v1/family/{household}/members/{member}/supervision")
   @ResponseStatus(HttpStatus.CREATED)
   Receipt simulatedApproval(@AuthenticationPrincipal Jwt token, @PathVariable UUID household,
+      @PathVariable UUID member, @RequestHeader("Idempotency-Key") UUID key,
+      @RequestBody(required = false) ApprovalBody body) {
+    if (!simulatedApprovalEnabled(environment)) {
+      throw FamilyProblem.forbidden("SIMULATION_DISABLED");
+    }
+    return store.simulatedApproval(actor(token), household, member,
+        body == null ? null : body.scopes(), key);
+  }
+
+  @DeleteMapping("/api/v1/family/{household}/members/{member}/supervision")
+  @ResponseStatus(HttpStatus.ACCEPTED)
+  Receipt simulatedRevoke(@AuthenticationPrincipal Jwt token, @PathVariable UUID household,
       @PathVariable UUID member, @RequestHeader("Idempotency-Key") UUID key) {
     if (!simulatedApprovalEnabled(environment)) {
       throw FamilyProblem.forbidden("SIMULATION_DISABLED");
     }
-    return store.simulatedApproval(actor(token), household, member, key);
+    return store.simulatedRevoke(actor(token), household, member, key);
   }
 
   static boolean simulatedApprovalEnabled(Environment environment) {

@@ -13,6 +13,9 @@ import {
   removeMember,
   respondToInvitation,
   authorizeSupervision,
+  revokeSupervision,
+  supervisionScopes,
+  type SupervisionScope,
   type Household,
   type HouseholdInvitation,
 } from "../../../packages/session/family";
@@ -30,7 +33,7 @@ import { authClient } from "../auth";
 import { FamilyPanels } from "./FamilyPanels";
 
 /** Family tab container: loads the shared state and runs the family actions. */
-export function FamilyScreen({ onClose }: { onClose?: () => void }) {
+export function FamilyScreen() {
   const request = useMemo(() => authClient.fetch.bind(authClient), []);
   const [subscription, setSubscription] = useState<Subscription>();
   const [household, setHousehold] = useState<Household | null>();
@@ -41,6 +44,7 @@ export function FamilyScreen({ onClose }: { onClose?: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [drafts, setDrafts] = useState<Record<string, SupervisionScope[]>>({});
 
   const refresh = useCallback(async () => {
     const current = await loadSubscription(request);
@@ -118,11 +122,33 @@ export function FamilyScreen({ onClose }: { onClose?: () => void }) {
         "Membro removido.",
       );
     },
+    toggleScope: (memberId: string, scope: SupervisionScope) =>
+      setDrafts((current) => {
+        const picked = current[memberId] ?? ["PRODUCT_ACCESS"];
+        const next = picked.includes(scope)
+          ? picked.filter((item) => item !== scope)
+          : [...picked, scope];
+        return {
+          ...current,
+          [memberId]: supervisionScopes
+            .map((item) => item.value)
+            .filter((value) => next.includes(value)),
+        };
+      }),
     authorizeSupervision: (member: Household["members"][number]) => {
       if (!household) return;
+      const scopes = drafts[member.id] ?? ["PRODUCT_ACCESS"];
       void run(
-        () => authorizeSupervision(request, household.id, member.id),
+        () => authorizeSupervision(request, household.id, member.id, scopes),
         "Acompanhamento autorizado.",
+      );
+    },
+    revokeSupervision: (member: Household["members"][number]) => {
+      if (!household) return;
+      if (!window.confirm("Revogar o acompanhamento deste membro?")) return;
+      void run(
+        () => revokeSupervision(request, household.id, member.id),
+        "Acompanhamento revogado.",
       );
     },
     invite: () => {
@@ -158,7 +184,7 @@ export function FamilyScreen({ onClose }: { onClose?: () => void }) {
 
   return (
     <FamilyPanels
-      onClose={onClose}
+      drafts={drafts}
       subscription={subscription}
       household={household}
       invitations={invitations}

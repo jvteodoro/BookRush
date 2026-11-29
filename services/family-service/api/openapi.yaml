@@ -492,10 +492,42 @@ paths:
             schema:
               $ref: '#/components/schemas/MembershipQuery'
   /api/v1/family/{householdId}/members/{memberId}/supervision:
+    delete:
+      operationId: revokeMemberSupervision
+      description: Scope family.manage. The household owner revokes the current supervision
+        of an active member. Enabled by family.supervision-simulated-approval.
+      security:
+      - productBearer: []
+      parameters:
+      - name: householdId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: memberId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '202':
+          description: Supervision revoked.
+        '404':
+          description: No current supervision for this member.
     post:
       operationId: authorizeMemberSupervision
       description: Scope family.manage. The household owner requests and approves supervision
-        of an active member who is a minor, with PRODUCT_ACCESS until the minor reaches adulthood.
+        of an active member who is a minor, for the requested scopes (PRODUCT_ACCESS by default)
+        until the minor reaches adulthood. An existing pending request is approved with the
+        intersection of its scopes and the requested ones.
         Enabled by family.supervision-simulated-approval (FAMILY_SUPERVISION_SIMULATED_APPROVAL).
       security:
       - productBearer: []
@@ -518,6 +550,20 @@ paths:
         schema:
           type: string
           format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                scopes:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: string
+                    enum: [PRODUCT_ACCESS, BOOKS_ACCESSED, READING_ACTIVITY, COMMENTS]
       responses:
         '201':
           description: Supervision approved.
@@ -1099,6 +1145,26 @@ components:
         id:
           type: string
           format: uuid
+        supervisions:
+          type: array
+          description: Owner only. Current supervision per active member.
+          items:
+            type: object
+            required: [memberId, state, scopes]
+            properties:
+              memberId:
+                type: string
+                format: uuid
+              state:
+                type: string
+                enum: [REQUESTED, PENDING_VERIFICATION, ACTIVE, SUSPENDED]
+              scopes:
+                type: array
+                items:
+                  type: string
+              effectiveUntil:
+                type: string
+                format: date-time
         role:
           type: string
           enum: [OWNER, MEMBER]

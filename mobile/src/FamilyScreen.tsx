@@ -28,6 +28,9 @@ import {
   removeMember,
   respondToInvitation,
   authorizeSupervision,
+  revokeSupervision,
+  supervisionFor,
+  supervisionStateLabel,
   type Household,
   type HouseholdInvitation,
 } from "../../packages/session/family";
@@ -258,48 +261,86 @@ export function MobileFamily({
             {household.members.length === 0 ? (
               <Text style={styles.subtitle}>Nenhum membro ainda.</Text>
             ) : null}
-            {household.members.map((item) => (
-              <View key={item.id} style={styles.row}>
-                <Text style={styles.rowText}>
-                  Membro · {memberStateLabel(item.state)}
-                </Text>
-                <Pressable
-                  disabled={busy || item.state !== "ACTIVE"}
-                  onPress={() =>
-                    Alert.alert(
-                      "Remover membro",
-                      "Remover este membro da família?",
-                      [
-                        { text: "Cancelar", style: "cancel" },
-                        {
-                          text: "Remover",
-                          style: "destructive",
-                          onPress: () =>
-                            void run(
-                              () => removeMember(request, household.id, item),
-                              "Membro removido.",
+            {household.members.map((item) => {
+              const supervision = supervisionFor(household, item.id);
+              return (
+                <View key={item.id} style={styles.row}>
+                  <Text style={styles.rowText}>
+                    Membro · {memberStateLabel(item.state)}
+                    {supervision
+                      ? ` · ${supervisionStateLabel(supervision.state)}`
+                      : " · sem acompanhamento"}
+                  </Text>
+                  {item.state === "ACTIVE" ? (
+                    <Pressable
+                      disabled={busy}
+                      onPress={() =>
+                        void run(
+                          () =>
+                            authorizeSupervision(
+                              request,
+                              household.id,
+                              item.id,
                             ),
-                        },
-                      ],
-                    )
-                  }
-                >
-                  <Text style={styles.link}>Remover</Text>
-                </Pressable>
-                <Pressable
-                  disabled={busy || item.state !== "ACTIVE"}
-                  onPress={() =>
-                    void run(
-                      () =>
-                        authorizeSupervision(request, household.id, item.id),
-                      "Acompanhamento autorizado.",
-                    )
-                  }
-                >
-                  <Text style={styles.link}>Autorizar acompanhamento</Text>
-                </Pressable>
-              </View>
-            ))}
+                          "Acompanhamento autorizado.",
+                        )
+                      }
+                    >
+                      <Text style={styles.link}>Autorizar</Text>
+                    </Pressable>
+                  ) : null}
+                  {supervision && item.state === "ACTIVE" ? (
+                    <Pressable
+                      disabled={busy}
+                      onPress={() =>
+                        void run(
+                          () =>
+                            revokeSupervision(request, household.id, item.id),
+                          "Acompanhamento revogado.",
+                        )
+                      }
+                    >
+                      <Text style={styles.link}>Revogar</Text>
+                    </Pressable>
+                  ) : null}
+                  <Pressable
+                    disabled={busy || item.state !== "ACTIVE"}
+                    onPress={() =>
+                      Alert.alert(
+                        "Remover membro",
+                        "Remover este membro da família?",
+                        [
+                          { text: "Cancelar", style: "cancel" },
+                          {
+                            text: "Remover",
+                            style: "destructive",
+                            onPress: () =>
+                              void run(
+                                () => removeMember(request, household.id, item),
+                                "Membro removido.",
+                              ),
+                          },
+                        ],
+                      )
+                    }
+                  >
+                    <Text style={styles.link}>Remover</Text>
+                  </Pressable>
+                  <Pressable
+                    disabled={busy || item.state !== "ACTIVE"}
+                    onPress={() =>
+                      void run(
+                        () =>
+                          authorizeSupervision(request, household.id, item.id),
+                        "Acompanhamento autorizado.",
+                      )
+                    }
+                  >
+                    <Text style={styles.link}>Autorizar acompanhamento</Text>
+                  </Pressable>
+                </View>
+              );
+            })}
 
             <Text style={styles.heading}>Convidar alguém</Text>
             <Text style={styles.subtitle}>

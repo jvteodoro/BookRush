@@ -29,8 +29,53 @@ export type Member = {
   permissionVersion: number;
 };
 
+export type SupervisionState =
+  | "REQUESTED"
+  | "PENDING_VERIFICATION"
+  | "ACTIVE"
+  | "SUSPENDED";
+export type SupervisionScope =
+  | "PRODUCT_ACCESS"
+  | "BOOKS_ACCESSED"
+  | "READING_ACTIVITY"
+  | "COMMENTS";
+
+export type Supervision = {
+  memberId: string;
+  state: SupervisionState;
+  scopes: SupervisionScope[];
+  effectiveUntil?: string | null;
+};
+
+export const supervisionScopes: { value: SupervisionScope; label: string }[] = [
+  { value: "PRODUCT_ACCESS", label: "Acesso ao BookRush" },
+  { value: "BOOKS_ACCESSED", label: "Livros acessados" },
+  { value: "READING_ACTIVITY", label: "Atividade de leitura" },
+  { value: "COMMENTS", label: "Comentários" },
+];
+
+export function supervisionFor(
+  household: Household,
+  memberId: string,
+): Supervision | undefined {
+  return household.supervisions?.find((item) => item.memberId === memberId);
+}
+
+export function supervisionStateLabel(state: SupervisionState): string {
+  switch (state) {
+    case "ACTIVE":
+      return "Acompanhamento ativo";
+    case "SUSPENDED":
+      return "Acompanhamento suspenso";
+    default:
+      return "Aguardando autorização";
+  }
+}
+
 export type Household = {
   id: string;
+  /** Owner only: supervision state of each active member. */
+  supervisions?: Supervision[];
   /** OWNER lists the members; MEMBER sees the household without the member list. */
   role: "OWNER" | "MEMBER";
   additionalSeats: number;
@@ -261,8 +306,32 @@ export function familyView(
   return subscription.premiumFamily ? "premium-without-family" : "guest";
 }
 
-/** Holder authorizes supervision of an active member (prototype: approval is recorded immediately). */
+/** Holder authorizes supervision of an active member for the chosen scopes. */
 export async function authorizeSupervision(
+  request: Request,
+  householdId: string,
+  memberId: string,
+  scopes: SupervisionScope[] = ["PRODUCT_ACCESS"],
+  init?: RequestInit,
+): Promise<void> {
+  const response = await request(
+    `/api/v1/family/${encodeURIComponent(householdId)}/members/${encodeURIComponent(memberId)}/supervision`,
+    {
+      ...init,
+      method: "POST",
+      headers: {
+        ...(init?.headers as Record<string, string> | undefined),
+        "Content-Type": "application/json",
+        "Idempotency-Key": newIdempotencyKey(),
+      },
+      body: JSON.stringify({ scopes }),
+    },
+  );
+  if (!response.ok) throw new Error(familyMessage(response.status));
+}
+
+/** Holder revokes the current supervision of an active member. */
+export async function revokeSupervision(
   request: Request,
   householdId: string,
   memberId: string,
@@ -272,7 +341,7 @@ export async function authorizeSupervision(
     `/api/v1/family/${encodeURIComponent(householdId)}/members/${encodeURIComponent(memberId)}/supervision`,
     {
       ...init,
-      method: "POST",
+      method: "DELETE",
       headers: {
         ...(init?.headers as Record<string, string> | undefined),
         "Idempotency-Key": newIdempotencyKey(),

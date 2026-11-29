@@ -6,6 +6,21 @@ import { test } from "node:test";
 import { URL, fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
+// Map the shared UI aliases the same way the package exports them (components/*.tsx).
+const uiAlias = {
+  name: "bookrush-ui-alias",
+  setup(builder) {
+    builder.onResolve({ filter: /^@bookrush\/ui\// }, (args) => ({
+      path: fileURLToPath(
+        new URL(
+          `../../packages/ui/src/components/${args.path.slice("@bookrush/ui/".length)}.tsx`,
+          import.meta.url,
+        ),
+      ),
+    }));
+  },
+};
+
 // Render the real presentational family component (no hooks, no auth) for each state.
 const result = await build({
   entryPoints: [
@@ -16,6 +31,8 @@ const result = await build({
   platform: "browser",
   format: "esm",
   jsx: "automatic",
+  nodePaths: [fileURLToPath(new URL("../node_modules", import.meta.url))],
+  plugins: [uiAlias],
   define: { "process.env.NODE_ENV": '"test"' },
 });
 const { FamilyPanels } = await import(
@@ -31,7 +48,9 @@ const actions = {
   checkout: noop,
   createFamily: noop,
   removeMember: noop,
+  toggleScope: noop,
   authorizeSupervision: noop,
+  revokeSupervision: noop,
   invite: noop,
   setRecipientCode: noop,
   cancelInvitation: noop,
@@ -44,6 +63,7 @@ const base = {
   busy: false,
   error: "",
   notice: "",
+  drafts: {},
   actions,
 };
 const free = {
@@ -155,8 +175,10 @@ test("premium holder without family is offered to create one", () => {
 
 test("member sees the membership state and no holder controls", () => {
   const html = render({ subscription: free, household: member });
-  assert.match(html, /Você é membro de uma família Premium/);
-  assert.match(html, /2 de 5 vagas ocupadas ou reservadas/);
+  assert.match(html, /Você faz parte de uma família/);
+  assert.match(html, /br-account-number">2</);
+  assert.match(html, /VAGAS TOTAIS/);
+  assert.match(html, /br-account-number">5</);
   assert.doesNotMatch(html, /Convidar alguém/);
   assert.doesNotMatch(html, /Remover/);
   assert.doesNotMatch(html, /Gerar código/);
@@ -164,8 +186,9 @@ test("member sees the membership state and no holder controls", () => {
 
 test("holder sees members, seats, invite form and cancel subscription", () => {
   const html = render({ subscription: active, household: owner });
-  assert.match(html, /1 de 5 vagas ocupadas ou reservadas/);
-  assert.match(html, /Membro · Ativo/);
+  assert.match(html, /br-account-number">1</);
+  assert.match(html, /de 5/);
+  assert.match(html, /MEMBRO · ATIVO/);
   assert.match(html, /Convidar alguém/);
   assert.match(html, /Cancelar assinatura/);
   assert.doesNotMatch(html, /Gerar código/);
@@ -178,11 +201,42 @@ test("error and notice messages are rendered for the user", () => {
     error: "Falha de teste",
     notice: "Tudo certo",
   });
-  assert.match(html, /role="alert">Falha de teste/);
-  assert.match(html, /role="status">Tudo certo/);
+  assert.match(html, /role="alert"[^>]*>Falha de teste/);
+  assert.match(html, /role="status"[^>]*>Tudo certo/);
 });
 
 test("holder can authorize supervision of an active member", () => {
   const html = render({ subscription: active, household: owner });
   assert.match(html, /Autorizar acompanhamento/);
+});
+
+test("holder sees each member's supervision state, its scopes and the revoke action", () => {
+  const withSupervision = {
+    ...owner,
+    supervisions: [
+      {
+        memberId: owner.members[0].id,
+        state: "ACTIVE",
+        scopes: ["PRODUCT_ACCESS", "COMMENTS"],
+        effectiveUntil: "2028-05-05T00:00:00Z",
+      },
+    ],
+  };
+  const html = render({ subscription: active, household: withSupervision });
+  assert.match(html, /Acompanhamento ativo/);
+  assert.match(html, /Acesso ao BookRush · Comentários/);
+  assert.match(html, /Revogar acompanhamento/);
+  const none = render({ subscription: active, household: owner });
+  assert.match(none, /Sem acompanhamento autorizado/);
+  assert.doesNotMatch(none, /Revogar acompanhamento/);
+});
+
+test("the scope chips are rendered for each active member", () => {
+  const html = render({
+    subscription: active,
+    household: owner,
+    drafts: { [owner.members[0].id]: ["BOOKS_ACCESSED"] },
+  });
+  assert.match(html, /Livros acessados/);
+  assert.match(html, /Atividade de leitura/);
 });
