@@ -403,6 +403,9 @@ Sem eles, as seções mostram a mensagem de indisponibilidade. O escopo `supervi
 não é pedido no login: o Keycloak só o aceita quando `KEYCLOAK_READING_SUPERVISION_ENABLED`
 está ativo. Ativar os flags exige pedir esse escopo no login do web no mesmo deploy.
 
+Encerrar o acompanhamento usa o estilo discreto (`ghost`), porque é uma ação que tira o
+acesso do menor, e pede confirmação antes de executar.
+
 Para mudar os acessos de um acompanhamento ativo, a tela pede que o titular encerre e
 autorize de novo. A autorização vale a partir de cerca de um minuto depois da confirmação.
 

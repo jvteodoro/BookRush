@@ -286,7 +286,7 @@ function MemberCard({
           {hasGrant && (
             <div className="br-account-actions">
               <Button
-                variant="secondary"
+                variant="ghost"
                 disabled={busy}
                 onClick={() => actions.revokeSupervision(member)}
               >
