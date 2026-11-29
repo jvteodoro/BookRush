@@ -144,7 +144,11 @@ class SupervisionStore {
     // The store re-reads the clock when approving, so the window starts shortly in the future.
     Instant from = clock.instant().plusSeconds(60).truncatedTo(ChronoUnit.MICROS);
     Instant until = target.age().adultFrom();
-    Set<Scope> wanted = asked == null || asked.isEmpty() ? Set.of(Scope.PRODUCT_ACCESS) : asked;
+    // The minor cannot use the product without PRODUCT_ACCESS, so it is always part of the approval.
+    Set<Scope> wanted = new java.util.HashSet<>(
+        asked == null || asked.isEmpty() ? Set.of(Scope.PRODUCT_ACCESS) : asked);
+    wanted.add(Scope.PRODUCT_ACCESS);
+    wanted = Set.copyOf(wanted);
     var open = openGrant(guardian, minor);
     if (open.isPresent() && open.get().state() == State.ACTIVE) {
       return open.get();
@@ -158,7 +162,7 @@ class SupervisionStore {
       pending = open.get();
       Set<Scope> requested = requestedScopes(pending.id());
       scopes = requested.stream().filter(wanted::contains).collect(Collectors.toUnmodifiableSet());
-      if (scopes.isEmpty()) {
+      if (!scopes.contains(Scope.PRODUCT_ACCESS)) {
         throw FamilyProblem.conflict("SUPERVISION_COMMAND_INVALID");
       }
     }

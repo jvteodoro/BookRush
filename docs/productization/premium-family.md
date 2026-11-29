@@ -388,7 +388,7 @@ ativo ou suspenso: `minor` (verdadeiro, falso, ou `null` quando a idade não pô
 verificada), `state` (`REQUESTED`, `PENDING_VERIFICATION`, `ACTIVE`, `SUSPENDED`, ou
 `null` sem concessão), escopos e validade. A tela só oferece autorização para menores;
 adultos e idades não verificadas ficam sem o botão. Os escopos são `PRODUCT_ACCESS`
-(obrigatório), `BOOKS_ACCESSED`, `READING_ACTIVITY` e `COMMENTS`. Membros veem apenas a
+(obrigatório: o servidor sempre o inclui na autorização, e sem ele o menor fica bloqueado), `BOOKS_ACCESSED`, `READING_ACTIVITY` e `COMMENTS`. Membros veem apenas a
 própria participação.
 
 Com acompanhamento `ACTIVE`, a tela carrega os dados supervisionados dos escopos

@@ -238,6 +238,13 @@ function MemberCard({
                 Você acompanha:{" "}
                 {granted.map((scope) => scopeLabel(scope)).join(", ")}.
               </p>
+              {!granted.includes(requiredSupervisionScope) && (
+                <Notice as="p" role="alert">
+                  Sem acesso ao BookRush: o menor continua bloqueado. Encerre o
+                  acompanhamento e autorize de novo, incluindo Acesso ao
+                  BookRush.
+                </Notice>
+              )}
               <SupervisedData scopes={granted} activity={activity} />
               <p className="br-muted">
                 Para mudar os acessos, encerre o acompanhamento e autorize de

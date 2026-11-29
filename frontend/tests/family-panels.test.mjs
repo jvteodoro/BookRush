@@ -363,3 +363,22 @@ test("scope data is not shown for scopes the holder did not grant", () => {
   assert.doesNotMatch(html, /Atividade de leitura/);
   assert.doesNotMatch(html, /Comentários/);
 });
+
+test("active supervision without product access warns that the minor stays blocked", () => {
+  const html = render({
+    subscription: active,
+    household: {
+      ...owner,
+      supervisions: [minor({ state: "ACTIVE", scopes: ["COMMENTS"] })],
+    },
+  });
+  assert.match(html, /Sem acesso ao BookRush: o menor continua bloqueado/);
+  const ok = render({
+    subscription: active,
+    household: {
+      ...owner,
+      supervisions: [minor({ state: "ACTIVE", scopes: ["PRODUCT_ACCESS"] })],
+    },
+  });
+  assert.doesNotMatch(ok, /continua bloqueado/);
+});
