@@ -314,6 +314,38 @@ if [[ -n "$keycloak_admin_password" && "${KEYCLOAK_READING_SUPERVISION_ENABLED:-
 fi
 READER_BFF_SUPERVISION_CLIENT_SECRET="${live_reader_bff_supervision_secret:-$configured_reader_bff_supervision_secret}"
 export READER_BFF_SUPERVISION_CLIENT_SECRET
+
+# Product access clients of reader-state and social: same rule as the reader BFF.
+# The live Keycloak secret wins; the configured value is only a fallback.
+live_reader_state_product_access_secret=""
+live_social_product_access_secret=""
+configured_reader_state_product_access_secret="${READER_STATE_PRODUCT_ACCESS_CLIENT_SECRET:-}"
+if [[ -z "$configured_reader_state_product_access_secret" ]]; then
+  configured_reader_state_product_access_secret="$(awk -F= '$1 == "READER_STATE_PRODUCT_ACCESS_CLIENT_SECRET" {sub(/^[^=]*=/, ""); print; exit}' /run/bookrush.env 2>/dev/null || true)"
+fi
+configured_social_product_access_secret="${SOCIAL_PRODUCT_ACCESS_CLIENT_SECRET:-}"
+if [[ -z "$configured_social_product_access_secret" ]]; then
+  configured_social_product_access_secret="$(awk -F= '$1 == "SOCIAL_PRODUCT_ACCESS_CLIENT_SECRET" {sub(/^[^=]*=/, ""); print; exit}' /run/bookrush.env 2>/dev/null || true)"
+fi
+if [[ -n "$keycloak_admin_password" ]]; then
+  live_reader_state_product_access_secret="$(docker run --rm -i --network bookrush_bookrush \
+    -e KEYCLOAK_URL=http://keycloak:8080 \
+    -e KEYCLOAK_REALM=bookrush-platform \
+    -e KEYCLOAK_CLIENT_ID=bookrush-reader-state-s2s \
+    -e KEYCLOAK_USER="$keycloak_admin_user" \
+    -e KEYCLOAK_PASSWORD="$keycloak_admin_password" \
+    python:3.12-slim python3 - < "$repo_dir/infrastructure/keycloak/read-client-secret.py" 2>/dev/null || true)"
+  live_social_product_access_secret="$(docker run --rm -i --network bookrush_bookrush \
+    -e KEYCLOAK_URL=http://keycloak:8080 \
+    -e KEYCLOAK_REALM=bookrush-platform \
+    -e KEYCLOAK_CLIENT_ID=bookrush-social-product-access-s2s \
+    -e KEYCLOAK_USER="$keycloak_admin_user" \
+    -e KEYCLOAK_PASSWORD="$keycloak_admin_password" \
+    python:3.12-slim python3 - < "$repo_dir/infrastructure/keycloak/read-client-secret.py" 2>/dev/null || true)"
+fi
+READER_STATE_PRODUCT_ACCESS_CLIENT_SECRET="${live_reader_state_product_access_secret:-$configured_reader_state_product_access_secret}"
+SOCIAL_PRODUCT_ACCESS_CLIENT_SECRET="${live_social_product_access_secret:-$configured_social_product_access_secret}"
+export READER_STATE_PRODUCT_ACCESS_CLIENT_SECRET SOCIAL_PRODUCT_ACCESS_CLIENT_SECRET
 if [[ "${FEED_PERSONALIZED_MODE:-ON}" == ON && -z "$BEHAVIOR_S2S_CLIENT_SECRET" ]]; then
   echo 'Não foi possível resolver o segredo vigente do cliente S2S do behavior-service.' >&2
   exit 1
