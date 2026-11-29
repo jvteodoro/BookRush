@@ -40,7 +40,7 @@ if docker inspect "$HOSTNAME" >/dev/null 2>&1; then
     -w "$repo_dir" \
     -e KEYCLOAK_ADMIN_CLIENT_SECRET="$product_secret" \
     -e INGESTION_ADMIN_CLIENT_SECRET="$platform_secret" \
-    -e SUBSCRIPTION_FAMILY_CLIENT_SECRET=disposable-family -e SUBSCRIPTION_BILLING_CLIENT_SECRET=disposable-billing -e READER_BFF_SUPERVISION_CLIENT_SECRET=disposable-reader-bff \
+    -e SUBSCRIPTION_FAMILY_CLIENT_SECRET=disposable-family -e SUBSCRIPTION_BILLING_CLIENT_SECRET=disposable-billing -e READER_BFF_SUPERVISION_CLIENT_SECRET=disposable-reader-bff -e READER_STATE_PRODUCT_ACCESS_CLIENT_SECRET=disposable-reader-state -e SOCIAL_PRODUCT_ACCESS_CLIENT_SECRET=disposable-social \
     python:3.12-slim python3 infrastructure/keycloak/render-config.py \
     infrastructure/keycloak "$work_dir/rendered"
 else
@@ -48,7 +48,7 @@ else
   docker run --rm --user "$(id -u):$(id -g)" \
     -e KEYCLOAK_ADMIN_CLIENT_SECRET="$product_secret" \
     -e INGESTION_ADMIN_CLIENT_SECRET="$platform_secret" \
-    -e SUBSCRIPTION_FAMILY_CLIENT_SECRET=disposable-family -e SUBSCRIPTION_BILLING_CLIENT_SECRET=disposable-billing -e READER_BFF_SUPERVISION_CLIENT_SECRET=disposable-reader-bff \
+    -e SUBSCRIPTION_FAMILY_CLIENT_SECRET=disposable-family -e SUBSCRIPTION_BILLING_CLIENT_SECRET=disposable-billing -e READER_BFF_SUPERVISION_CLIENT_SECRET=disposable-reader-bff -e READER_STATE_PRODUCT_ACCESS_CLIENT_SECRET=disposable-reader-state -e SOCIAL_PRODUCT_ACCESS_CLIENT_SECRET=disposable-social \
     -v "$repo_dir:/repo:ro" -v "$work_dir:/out" \
     python:3.12-slim python3 /repo/infrastructure/keycloak/render-config.py \
     /repo/infrastructure/keycloak /out/rendered
