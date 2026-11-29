@@ -1,5 +1,6 @@
 package com.bookrush.family;
 
+import com.bookrush.platform.core.AgePolicy;
 import com.bookrush.platform.core.TechnicalIdentity;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -40,7 +41,8 @@ class FamilyStore {
   record Household(UUID id) {}
   record HouseholdView(UUID id, String role, int additionalSeats, int occupiedOrReserved, List<Member> members,
                        List<Supervision> supervisions) {}
-  record Supervision(UUID memberId, String state, List<String> scopes, Instant effectiveUntil) {}
+  /** Per member supervision summary for the holder. minor is null when the age could not be verified. */
+  record Supervision(UUID memberId, Boolean minor, String state, List<String> scopes, Instant effectiveUntil) {}
   enum MemberState { ACTIVE, SUSPENDED, REMOVED }
   record Member(UUID id, MemberState state, boolean delegationEnabled, long version, long permissionVersion) {}
   record Accepted(UUID membershipId, UUID householdId) {}
@@ -63,12 +65,15 @@ class FamilyStore {
   private final Clock clock;
   private final ObjectMapper json;
   private final SubscriptionEntitlements entitlements;
+  private final KeycloakAgeFacts ages;
   private final MeterRegistry metrics;
 
-  FamilyStore(JdbcTemplate db, Clock clock, ObjectMapper json, SubscriptionEntitlements entitlements, MeterRegistry metrics) {
+  FamilyStore(JdbcTemplate db, Clock clock, ObjectMapper json, SubscriptionEntitlements entitlements,
+      KeycloakAgeFacts ages, MeterRegistry metrics) {
     this.db = db;
     this.clock = clock;
     this.json = json;
+    this.ages = ages;
     this.entitlements = entitlements;
     this.metrics = metrics;
   }
@@ -108,19 +113,7 @@ class FamilyStore {
     if (!owned.isEmpty()) {
       UUID id = owned.getFirst();
       var members = members(owner, id);
-      var supervisions = db.query("""
-          SELECT DISTINCT ON (m.id) m.id AS member_id, g.state, array_to_string(g.requested_scopes, ',') AS scopes,
-            g.effective_until
-          FROM family.membership m
-          JOIN family.household h ON h.id = m.household_id
-          JOIN family.supervision_grant g ON g.guardian_issuer = h.owner_issuer AND g.guardian_subject = h.owner_subject
-            AND g.minor_issuer = m.identity_issuer AND g.minor_subject = m.identity_subject
-          WHERE h.id = ? AND m.state = 'ACTIVE' AND g.state IN ('REQUESTED','PENDING_VERIFICATION','ACTIVE','SUSPENDED')
-          ORDER BY m.id, g.created_at DESC
-          """, (row, n) -> new Supervision(row.getObject("member_id", UUID.class), row.getString("state"),
-              List.of(row.getString("scopes").split(",")),
-              row.getObject("effective_until", OffsetDateTime.class) == null ? null
-                  : row.getObject("effective_until", OffsetDateTime.class).toInstant()), id);
+      var supervisions = supervisionSummaries(id);
       return new HouseholdView(id, "OWNER", ADDITIONAL_SEATS, members.size() + reservationCount(id, now()), members,
           supervisions);
     }
@@ -279,6 +272,40 @@ class FamilyStore {
     ensurePending(invitation);
     db.update("UPDATE family.invitation SET state = 'DECLINED', updated_at = ? WHERE id = ?", now(), invitationId);
     emit(invitation.householdId(), invitationId, recipient, "InvitationDeclined");
+  }
+
+  /** Every active or suspended member, with the age verdict and the current supervision grant if any. */
+  private List<Supervision> supervisionSummaries(UUID household) {
+    record Row(UUID member, TechnicalIdentity identity, String state, String scopes, OffsetDateTime until) {}
+    var rows = db.query("""
+        SELECT m.id AS member_id, m.identity_issuer, m.identity_subject, g.state,
+          array_to_string(g.requested_scopes, ',') AS scopes, g.effective_until
+        FROM family.membership m
+        JOIN family.household h ON h.id = m.household_id
+        LEFT JOIN LATERAL (
+          SELECT state, requested_scopes, effective_until FROM family.supervision_grant sg
+          WHERE sg.guardian_issuer = h.owner_issuer AND sg.guardian_subject = h.owner_subject
+            AND sg.minor_issuer = m.identity_issuer AND sg.minor_subject = m.identity_subject
+            AND sg.state IN ('REQUESTED','PENDING_VERIFICATION','ACTIVE','SUSPENDED')
+          ORDER BY sg.created_at DESC LIMIT 1) g ON true
+        WHERE h.id = ? AND m.state IN ('ACTIVE','SUSPENDED')
+        ORDER BY m.created_at, m.id
+        """, (row, n) -> new Row(row.getObject("member_id", UUID.class),
+            new TechnicalIdentity(row.getString("identity_issuer"), row.getString("identity_subject")),
+            row.getString("state"), row.getString("scopes"),
+            row.getObject("effective_until", OffsetDateTime.class)), household);
+    return rows.stream().map(row -> new Supervision(row.member(), minorOrNull(row.identity()), row.state(),
+        row.scopes() == null ? List.of() : List.of(row.scopes().split(",")),
+        row.until() == null ? null : row.until().toInstant())).toList();
+  }
+
+  /** Null when the age facts are unavailable: the holder is then not offered an authorization. */
+  private Boolean minorOrNull(TechnicalIdentity identity) {
+    try {
+      return ages.read(identity).is(AgePolicy.State.MINOR);
+    } catch (RuntimeException unavailable) {
+      return null;
+    }
   }
 
   List<Member> members(TechnicalIdentity owner, UUID household) {

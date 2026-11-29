@@ -30,7 +30,6 @@ import {
   authorizeSupervision,
   revokeSupervision,
   supervisionFor,
-  supervisionStateLabel,
   type Household,
   type HouseholdInvitation,
 } from "../../packages/session/family";
@@ -267,11 +266,15 @@ export function MobileFamily({
                 <View key={item.id} style={styles.row}>
                   <Text style={styles.rowText}>
                     Membro · {memberStateLabel(item.state)}
-                    {supervision
-                      ? ` · ${supervisionStateLabel(supervision.state)}`
-                      : " · sem acompanhamento"}
+                    {supervision?.minor === false
+                      ? " · adulto"
+                      : supervision?.minor == null
+                        ? " · idade não verificada"
+                        : " · menor de idade"}
                   </Text>
-                  {item.state === "ACTIVE" ? (
+                  {supervision?.minor === true &&
+                  !supervision.state &&
+                  item.state === "ACTIVE" ? (
                     <Pressable
                       disabled={busy}
                       onPress={() =>
@@ -289,7 +292,7 @@ export function MobileFamily({
                       <Text style={styles.link}>Autorizar</Text>
                     </Pressable>
                   ) : null}
-                  {supervision && item.state === "ACTIVE" ? (
+                  {supervision?.minor === true && supervision.state ? (
                     <Pressable
                       disabled={busy}
                       onPress={() =>

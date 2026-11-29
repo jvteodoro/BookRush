@@ -1147,16 +1147,20 @@ components:
           format: uuid
         supervisions:
           type: array
-          description: Owner only. Current supervision per active member.
+          description: Owner only. One entry per active or suspended member. minor is null when the age could not be verified; state is null when there is no current grant.
           items:
             type: object
-            required: [memberId, state, scopes]
+            required: [memberId, minor, state, scopes]
             properties:
               memberId:
                 type: string
                 format: uuid
+              minor:
+                type: boolean
+                nullable: true
               state:
                 type: string
+                nullable: true
                 enum: [REQUESTED, PENDING_VERIFICATION, ACTIVE, SUSPENDED]
               scopes:
                 type: array

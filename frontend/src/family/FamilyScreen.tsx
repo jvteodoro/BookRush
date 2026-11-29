@@ -14,7 +14,13 @@ import {
   respondToInvitation,
   authorizeSupervision,
   revokeSupervision,
-  supervisionScopes,
+  loadBookTitles,
+  loadSupervisedSection,
+  requiredSupervisionScope,
+  type MemberActivity,
+  type SupervisedBook,
+  type SupervisedComment,
+  type SupervisedDay,
   type SupervisionScope,
   type Household,
   type HouseholdInvitation,
@@ -28,9 +34,66 @@ import {
 import type {
   Invitation,
   InviteAddress,
+  Request as SessionRequest,
 } from "../../../packages/session/session";
 import { authClient } from "../auth";
 import { FamilyPanels } from "./FamilyPanels";
+
+/**
+ * Supervised reading data for each minor with an active supervision, limited to the
+ * scopes the holder granted. Failures stay inside the section that failed.
+ */
+async function loadActivity(
+  request: SessionRequest,
+  family: Household,
+): Promise<Record<string, MemberActivity>> {
+  const result: Record<string, MemberActivity> = {};
+  await Promise.all(
+    (family.supervisions ?? [])
+      .filter((item) => item.minor === true && item.state === "ACTIVE")
+      .map(async (item) => {
+        const scopes = item.scopes;
+        const [books, days, comments] = await Promise.all([
+          scopes.includes("BOOKS_ACCESSED")
+            ? loadSupervisedSection<SupervisedBook>(
+                request,
+                item.memberId,
+                "BOOKS_ACCESSED",
+              )
+            : undefined,
+          scopes.includes("READING_ACTIVITY")
+            ? loadSupervisedSection<SupervisedDay>(
+                request,
+                item.memberId,
+                "READING_ACTIVITY",
+              )
+            : undefined,
+          scopes.includes("COMMENTS")
+            ? loadSupervisedSection<SupervisedComment>(
+                request,
+                item.memberId,
+                "COMMENTS",
+              )
+            : undefined,
+        ]);
+        const bookIds = [
+          ...(books?.status === "ok"
+            ? books.items.map((entry) => entry.bookId)
+            : []),
+          ...(comments?.status === "ok"
+            ? comments.items.map((entry) => entry.bookId)
+            : []),
+        ];
+        result[item.memberId] = {
+          books,
+          days,
+          comments,
+          titles: await loadBookTitles(bookIds),
+        };
+      }),
+  );
+  return result;
+}
 
 /** Family tab container: loads the shared state and runs the family actions. */
 export function FamilyScreen() {
@@ -45,6 +108,7 @@ export function FamilyScreen() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [drafts, setDrafts] = useState<Record<string, SupervisionScope[]>>({});
+  const [activity, setActivity] = useState<Record<string, MemberActivity>>({});
 
   const refresh = useCallback(async () => {
     const current = await loadSubscription(request);
@@ -57,6 +121,11 @@ export function FamilyScreen() {
       setInvitations([]);
     }
     setReceived(family ? [] : await loadReceivedInvitations(request));
+    setActivity(
+      family && !isMemberHousehold(family)
+        ? await loadActivity(request, family)
+        : {},
+    );
   }, [request]);
 
   useEffect(() => {
@@ -124,31 +193,32 @@ export function FamilyScreen() {
     },
     toggleScope: (memberId: string, scope: SupervisionScope) =>
       setDrafts((current) => {
-        const picked = current[memberId] ?? ["PRODUCT_ACCESS"];
+        if (scope === requiredSupervisionScope) return current;
+        const picked = current[memberId] ?? [requiredSupervisionScope];
         const next = picked.includes(scope)
           ? picked.filter((item) => item !== scope)
           : [...picked, scope];
-        return {
-          ...current,
-          [memberId]: supervisionScopes
-            .map((item) => item.value)
-            .filter((value) => next.includes(value)),
-        };
+        return { ...current, [memberId]: next };
       }),
     authorizeSupervision: (member: Household["members"][number]) => {
       if (!household) return;
-      const scopes = drafts[member.id] ?? ["PRODUCT_ACCESS"];
+      const scopes = drafts[member.id] ?? [requiredSupervisionScope];
       void run(
         () => authorizeSupervision(request, household.id, member.id, scopes),
-        "Acompanhamento autorizado.",
+        "Acompanhamento autorizado. O acesso do menor começa em cerca de um minuto.",
       );
     },
     revokeSupervision: (member: Household["members"][number]) => {
       if (!household) return;
-      if (!window.confirm("Revogar o acompanhamento deste membro?")) return;
+      if (
+        !window.confirm(
+          "Encerrar o acompanhamento deste membro? Ele perde o acesso ao BookRush até você autorizar de novo.",
+        )
+      )
+        return;
       void run(
         () => revokeSupervision(request, household.id, member.id),
-        "Acompanhamento revogado.",
+        "Acompanhamento encerrado. O menor perde o acesso até nova autorização.",
       );
     },
     invite: () => {
@@ -185,6 +255,7 @@ export function FamilyScreen() {
   return (
     <FamilyPanels
       drafts={drafts}
+      activity={activity}
       subscription={subscription}
       household={household}
       invitations={invitations}

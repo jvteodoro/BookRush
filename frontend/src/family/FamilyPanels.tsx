@@ -1,4 +1,4 @@
-import { Chip } from "@bookrush/ui/Chip";
+import type { ReactNode } from "react";
 import { Input } from "@bookrush/ui/Input";
 import { Notice } from "@bookrush/ui/Notice";
 import { Button } from "../components/ui/Button";
@@ -9,12 +9,19 @@ import {
   freeSeats,
   invitationStateLabel,
   memberStateLabel,
+  requiredSupervisionScope,
+  scopeLabel,
   supervisionFor,
   supervisionScopes,
-  supervisionStateLabel,
+  supervisionStatusText,
   type Household,
   type HouseholdInvitation,
+  type MemberActivity,
+  type SupervisedBook,
+  type SupervisedComment,
+  type SupervisedDay,
   type SupervisionScope,
+  type ActivitySection,
 } from "../../../packages/session/family";
 import {
   premiumFamilyBenefits,
@@ -26,6 +33,8 @@ import type {
   InviteAddress,
 } from "../../../packages/session/session";
 
+type Member = Household["members"][number];
+
 export type FamilyActions = {
   generateCode: () => void;
   copyCode: () => void;
@@ -33,10 +42,10 @@ export type FamilyActions = {
   decline: (invitationId: string) => void;
   checkout: () => void;
   createFamily: () => void;
-  removeMember: (member: Household["members"][number]) => void;
+  removeMember: (member: Member) => void;
   toggleScope: (memberId: string, scope: SupervisionScope) => void;
-  authorizeSupervision: (member: Household["members"][number]) => void;
-  revokeSupervision: (member: Household["members"][number]) => void;
+  authorizeSupervision: (member: Member) => void;
+  revokeSupervision: (member: Member) => void;
   invite: () => void;
   setRecipientCode: (value: string) => void;
   cancelInvitation: (invitationId: string) => void;
@@ -53,15 +62,253 @@ export type FamilyPanelsProps = {
   busy: boolean;
   error: string;
   notice: string;
+  /** Scopes the holder picked for each member who is not yet supervised. */
   drafts: Record<string, SupervisionScope[]>;
+  /** Supervised reading data for each member with an active supervision. */
+  activity: Record<string, MemberActivity>;
   actions: FamilyActions;
 };
 
 const dateTime = (value: string) => new Date(value).toLocaleString("pt-BR");
 const date = (value: string) => new Date(value).toLocaleDateString("pt-BR");
 
-const scopeLabel = (scope: SupervisionScope) =>
-  supervisionScopes.find((item) => item.value === scope)?.label ?? scope;
+/** The scopes the holder would authorize now: the picked ones, or the required one alone. */
+function pickedScopes(
+  drafts: Record<string, SupervisionScope[]>,
+  memberId: string,
+): SupervisionScope[] {
+  const picked = drafts[memberId] ?? [requiredSupervisionScope];
+  return picked.includes(requiredSupervisionScope)
+    ? picked
+    : [requiredSupervisionScope, ...picked];
+}
+
+function ActivityList({
+  title,
+  description,
+  section,
+  children,
+}: {
+  title: string;
+  description: string;
+  section: ActivitySection<unknown> | undefined;
+  children: (items: unknown[]) => ReactNode;
+}) {
+  return (
+    <div>
+      <h4>{title}</h4>
+      <p className="br-muted">{description}</p>
+      {!section && <p className="br-muted">Carregando…</p>}
+      {section?.status === "error" && <Notice as="p">{section.message}</Notice>}
+      {section?.status === "ok" && section.items.length === 0 && (
+        <p className="br-muted">Nada registrado ainda.</p>
+      )}
+      {section?.status === "ok" &&
+        section.items.length > 0 &&
+        children(section.items)}
+    </div>
+  );
+}
+
+function SupervisedData({
+  scopes,
+  activity,
+}: {
+  scopes: SupervisionScope[];
+  activity: MemberActivity | undefined;
+}) {
+  const titleOf = (bookId: string) =>
+    activity?.titles[bookId] ?? "Livro sem título disponível";
+  return (
+    <div>
+      {scopes.includes("BOOKS_ACCESSED") && (
+        <ActivityList
+          title="Livros acessados"
+          description="Livros que ele abriu, do mais recente."
+          section={activity?.books}
+        >
+          {(items) => (
+            <ul>
+              {(items as SupervisedBook[]).map((item, index) => (
+                <li key={`${item.bookId}-${index}`}>
+                  {titleOf(item.bookId)} · {dateTime(item.accessedAt)}
+                </li>
+              ))}
+            </ul>
+          )}
+        </ActivityList>
+      )}
+      {scopes.includes("READING_ACTIVITY") && (
+        <ActivityList
+          title="Atividade de leitura"
+          description="Tempo lido e sessões em cada dia."
+          section={activity?.days}
+        >
+          {(items) => (
+            <ul>
+              {(items as SupervisedDay[]).map((item) => (
+                <li key={item.date}>
+                  {date(item.date)} · {item.minutes} min · {item.sessions}{" "}
+                  {item.sessions === 1 ? "sessão" : "sessões"}
+                </li>
+              ))}
+            </ul>
+          )}
+        </ActivityList>
+      )}
+      {scopes.includes("COMMENTS") && (
+        <ActivityList
+          title="Comentários"
+          description="Comentários que ele publicou."
+          section={activity?.comments}
+        >
+          {(items) => (
+            <ul>
+              {(items as SupervisedComment[]).map((item) => (
+                <li key={item.id}>
+                  <q>{item.body}</q>
+                  <span className="br-muted">
+                    {" "}
+                    · {titleOf(item.bookId)} · {dateTime(item.createdAt)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </ActivityList>
+      )}
+    </div>
+  );
+}
+
+function MemberCard({
+  member,
+  supervision,
+  picked,
+  activity,
+  busy,
+  actions,
+}: {
+  member: Member;
+  supervision: ReturnType<typeof supervisionFor>;
+  picked: SupervisionScope[];
+  activity: MemberActivity | undefined;
+  busy: boolean;
+  actions: FamilyActions;
+}) {
+  const active = member.state === "ACTIVE";
+  const granted = supervision?.scopes ?? [];
+  const isActive = supervision?.state === "ACTIVE";
+  const hasGrant = Boolean(supervision?.state);
+
+  return (
+    <Card className="br-account-stat">
+      <span className="br-kicker">
+        MEMBRO · {memberStateLabel(member.state).toUpperCase()}
+      </span>
+
+      {supervision?.minor === false && (
+        <>
+          <h3>Adulto</h3>
+          <p className="br-muted">
+            Adultos não precisam de acompanhamento. Ele usa o BookRush
+            normalmente.
+          </p>
+        </>
+      )}
+
+      {supervision?.minor == null && (
+        <>
+          <h3>Idade não verificada</h3>
+          <p className="br-muted">
+            Não foi possível confirmar a idade agora. Não é possível autorizar
+            acompanhamento até a verificação.
+          </p>
+        </>
+      )}
+
+      {supervision?.minor === true && (
+        <>
+          <h3>Menor de idade</h3>
+          <p>{supervisionStatusText(supervision, date)}</p>
+
+          {isActive ? (
+            <>
+              <p className="br-muted">
+                Você acompanha:{" "}
+                {granted.map((scope) => scopeLabel(scope)).join(", ")}.
+              </p>
+              <SupervisedData scopes={granted} activity={activity} />
+              <p className="br-muted">
+                Para mudar os acessos, encerre o acompanhamento e autorize de
+                novo.
+              </p>
+            </>
+          ) : (
+            <fieldset disabled={busy || !active}>
+              <legend>Acessos que você autoriza</legend>
+              {supervisionScopes.map((scope) => {
+                const required = scope.value === requiredSupervisionScope;
+                return (
+                  <label key={scope.value} className="br-account-actions">
+                    <input
+                      type="checkbox"
+                      checked={required || picked.includes(scope.value)}
+                      disabled={required}
+                      onChange={() =>
+                        actions.toggleScope(member.id, scope.value)
+                      }
+                    />
+                    <span>
+                      <strong>{scope.label}</strong>
+                      <br />
+                      <span className="br-muted">{scope.description}</span>
+                    </span>
+                  </label>
+                );
+              })}
+              <div className="br-account-actions">
+                <Button
+                  disabled={busy || !active}
+                  onClick={() => actions.authorizeSupervision(member)}
+                >
+                  Autorizar com estes acessos
+                </Button>
+              </div>
+              {!active && (
+                <p className="br-muted">
+                  Só é possível autorizar membros ativos.
+                </p>
+              )}
+            </fieldset>
+          )}
+
+          {hasGrant && (
+            <div className="br-account-actions">
+              <Button
+                variant="secondary"
+                disabled={busy}
+                onClick={() => actions.revokeSupervision(member)}
+              >
+                Encerrar acompanhamento
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+
+      <div className="br-account-actions">
+        <Button
+          variant="ghost"
+          disabled={busy || !active}
+          onClick={() => actions.removeMember(member)}
+        >
+          Remover da família
+        </Button>
+      </div>
+    </Card>
+  );
+}
 
 /** Family tab: the same account-page layout used by the rest of the reader. */
 export function FamilyPanels({
@@ -75,6 +322,7 @@ export function FamilyPanels({
   error,
   notice,
   drafts,
+  activity,
   actions,
 }: FamilyPanelsProps) {
   const view = familyView(subscription, household);
@@ -90,7 +338,7 @@ export function FamilyPanels({
         <h1>Família</h1>
         <p className="br-muted">
           {owner
-            ? "Gerencie os membros, os convites e o acompanhamento."
+            ? "Gerencie os membros, os convites e o acompanhamento dos menores."
             : member
               ? "Veja o estado da sua participação na família."
               : "Entre em uma família ou assine o Premium Família."}
@@ -247,72 +495,17 @@ export function FamilyPanels({
             {household.members.length === 0 && (
               <p className="br-muted">Nenhum membro ainda.</p>
             )}
-            {household.members.map((item) => {
-              const supervision = supervisionFor(household, item.id);
-              const picked = drafts[item.id] ?? ["PRODUCT_ACCESS"];
-              return (
-                <Card key={item.id} className="br-account-stat">
-                  <span className="br-kicker">
-                    MEMBRO · {memberStateLabel(item.state).toUpperCase()}
-                  </span>
-                  {supervision ? (
-                    <>
-                      <span>{supervisionStateLabel(supervision.state)}</span>
-                      <span className="br-muted">
-                        {supervision.scopes.map(scopeLabel).join(" · ")}
-                        {supervision.effectiveUntil
-                          ? ` · até ${date(supervision.effectiveUntil)}`
-                          : ""}
-                      </span>
-                    </>
-                  ) : (
-                    <span className="br-muted">
-                      Sem acompanhamento autorizado.
-                    </span>
-                  )}
-                  <div className="br-account-actions">
-                    {supervisionScopes.map((scope) => (
-                      <Chip
-                        key={scope.value}
-                        active={picked.includes(scope.value)}
-                        disabled={busy || item.state !== "ACTIVE"}
-                        onClick={() =>
-                          actions.toggleScope(item.id, scope.value)
-                        }
-                      >
-                        {scope.label}
-                      </Chip>
-                    ))}
-                  </div>
-                  <div className="br-account-actions">
-                    <Button
-                      disabled={
-                        busy || item.state !== "ACTIVE" || picked.length === 0
-                      }
-                      onClick={() => actions.authorizeSupervision(item)}
-                    >
-                      Autorizar acompanhamento
-                    </Button>
-                    {supervision && (
-                      <Button
-                        variant="secondary"
-                        disabled={busy || item.state !== "ACTIVE"}
-                        onClick={() => actions.revokeSupervision(item)}
-                      >
-                        Revogar acompanhamento
-                      </Button>
-                    )}
-                    <Button
-                      variant="ghost"
-                      disabled={busy || item.state !== "ACTIVE"}
-                      onClick={() => actions.removeMember(item)}
-                    >
-                      Remover
-                    </Button>
-                  </div>
-                </Card>
-              );
-            })}
+            {household.members.map((item) => (
+              <MemberCard
+                key={item.id}
+                member={item}
+                supervision={supervisionFor(household, item.id)}
+                picked={pickedScopes(drafts, item.id)}
+                activity={activity[item.id]}
+                busy={busy}
+                actions={actions}
+              />
+            ))}
           </Card>
 
           <Card className="br-account-panel">

@@ -42,17 +42,48 @@ export type SupervisionScope =
 
 export type Supervision = {
   memberId: string;
-  state: SupervisionState;
+  /** null when the age could not be verified. */
+  minor: boolean | null;
+  /** null when there is no current grant. */
+  state: SupervisionState | null;
   scopes: SupervisionScope[];
   effectiveUntil?: string | null;
 };
 
-export const supervisionScopes: { value: SupervisionScope; label: string }[] = [
-  { value: "PRODUCT_ACCESS", label: "Acesso ao BookRush" },
-  { value: "BOOKS_ACCESSED", label: "Livros acessados" },
-  { value: "READING_ACTIVITY", label: "Atividade de leitura" },
-  { value: "COMMENTS", label: "Comentários" },
+export const supervisionScopes: {
+  value: SupervisionScope;
+  label: string;
+  description: string;
+}[] = [
+  {
+    value: "PRODUCT_ACCESS",
+    label: "Acesso ao BookRush",
+    description:
+      "Permite que o menor use o BookRush. Sem ele, o acesso fica bloqueado. Fica sempre ativo.",
+  },
+  {
+    value: "BOOKS_ACCESSED",
+    label: "Livros acessados",
+    description: "Mostra os livros que ele abriu e quando.",
+  },
+  {
+    value: "READING_ACTIVITY",
+    label: "Atividade de leitura",
+    description: "Mostra quantos minutos e sessões ele teve em cada dia.",
+  },
+  {
+    value: "COMMENTS",
+    label: "Comentários",
+    description: "Mostra os comentários que ele publicou.",
+  },
 ];
+
+/** The product access scope is required for the minor to use the app, so it is always selected. */
+export const requiredSupervisionScope: SupervisionScope = "PRODUCT_ACCESS";
+
+export function scopeLabel(scope: SupervisionScope): string {
+  return supervisionScopes.find((item) => item.value === scope)?.label ?? scope;
+}
 
 export function supervisionFor(
   household: Household,
@@ -61,14 +92,22 @@ export function supervisionFor(
   return household.supervisions?.find((item) => item.memberId === memberId);
 }
 
-export function supervisionStateLabel(state: SupervisionState): string {
-  switch (state) {
+/** What the holder needs to know about one member, in plain Portuguese. */
+export function supervisionStatusText(
+  supervision: Supervision | undefined,
+  dateText: (value: string) => string,
+): string {
+  if (!supervision?.state)
+    return "Sem acompanhamento. O menor não usa o BookRush até você autorizar.";
+  switch (supervision.state) {
     case "ACTIVE":
-      return "Acompanhamento ativo";
+      return supervision.effectiveUntil
+        ? `Acompanhamento ativo até ${dateText(supervision.effectiveUntil)}.`
+        : "Acompanhamento ativo.";
     case "SUSPENDED":
-      return "Acompanhamento suspenso";
+      return "Acompanhamento suspenso. O menor não usa o BookRush enquanto estiver suspenso.";
     default:
-      return "Aguardando autorização";
+      return "Aguardando verificação. O acesso começa quando for confirmado.";
   }
 }
 
@@ -349,4 +388,95 @@ export async function revokeSupervision(
     },
   );
   if (!response.ok) throw new Error(familyMessage(response.status));
+}
+
+/** Items of one supervised reading scope, as the reader BFF returns them. */
+export type SupervisedBook = { bookId: string; accessedAt: string };
+export type SupervisedDay = { date: string; minutes: number; sessions: number };
+export type SupervisedComment = {
+  id: string;
+  bookId: string;
+  body: string;
+  createdAt: string;
+};
+
+export type ActivitySection<T> =
+  | { status: "ok"; items: T[] }
+  | { status: "error"; message: string };
+
+export type MemberActivity = {
+  books?: ActivitySection<SupervisedBook>;
+  days?: ActivitySection<SupervisedDay>;
+  comments?: ActivitySection<SupervisedComment>;
+  /** Canonical titles of the books in books and comments, by book id. */
+  titles: Record<string, string>;
+};
+
+const activityPath = (memberId: string, scope: SupervisionScope) => {
+  const id = encodeURIComponent(memberId);
+  return scope === "COMMENTS"
+    ? `/api/v1/reader/supervision/${id}/comments?limit=20`
+    : `/api/v1/reader/supervision/${id}/history?scope=${scope}&limit=20`;
+};
+
+function activityMessage(status: number): string {
+  switch (status) {
+    case 403:
+      return "Você não tem permissão para ver esta informação.";
+    case 404:
+      return "Esta informação não está disponível para este menor.";
+    default:
+      return "Os dados não estão disponíveis no momento. Tente novamente mais tarde.";
+  }
+}
+
+/** Loads one supervised scope page for a member. Never throws: failures become a section message. */
+export async function loadSupervisedSection<T>(
+  request: Request,
+  memberId: string,
+  scope: SupervisionScope,
+  init?: RequestInit,
+): Promise<ActivitySection<T>> {
+  try {
+    const response = await request(activityPath(memberId, scope), {
+      ...init,
+      method: "GET",
+    });
+    if (!response.ok)
+      return { status: "error", message: activityMessage(response.status) };
+    const body = (await response.json()) as { items?: T[] };
+    return { status: "ok", items: body.items ?? [] };
+  } catch {
+    return {
+      status: "error",
+      message:
+        "Os dados não estão disponíveis no momento. Tente novamente mais tarde.",
+    };
+  }
+}
+
+/** Canonical titles for book ids. Public catalog metadata: no bearer token is sent. */
+export async function loadBookTitles(
+  bookIds: string[],
+  fetcher: (input: string, init?: RequestInit) => Promise<Response> = fetch,
+): Promise<Record<string, string>> {
+  const unique = [...new Set(bookIds)];
+  const entries = await Promise.all(
+    unique.map(async (bookId) => {
+      try {
+        const response = await fetcher(
+          `/api/v1/books/${encodeURIComponent(bookId)}`,
+          { credentials: "same-origin" },
+        );
+        if (!response.ok) return null;
+        const book = (await response.json()) as { canonicalTitle?: string };
+        return book.canonicalTitle ? [bookId, book.canonicalTitle] : null;
+      } catch {
+        return null;
+      }
+    }),
+  );
+  return Object.fromEntries(
+    entries.filter((entry): entry is [string, string] => entry !== null),
+  );
 }

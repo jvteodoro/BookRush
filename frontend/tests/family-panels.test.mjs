@@ -64,6 +64,7 @@ const base = {
   error: "",
   notice: "",
   drafts: {},
+  activity: {},
   actions,
 };
 const free = {
@@ -205,38 +206,160 @@ test("error and notice messages are rendered for the user", () => {
   assert.match(html, /role="status"[^>]*>Tudo certo/);
 });
 
-test("holder can authorize supervision of an active member", () => {
-  const html = render({ subscription: active, household: owner });
-  assert.match(html, /Autorizar acompanhamento/);
+const minorId = owner.members[0].id;
+const minor = (overrides = {}) => ({
+  memberId: minorId,
+  minor: true,
+  state: null,
+  scopes: [],
+  effectiveUntil: null,
+  ...overrides,
 });
 
-test("holder sees each member's supervision state, its scopes and the revoke action", () => {
-  const withSupervision = {
-    ...owner,
-    supervisions: [
-      {
-        memberId: owner.members[0].id,
-        state: "ACTIVE",
-        scopes: ["PRODUCT_ACCESS", "COMMENTS"],
-        effectiveUntil: "2028-05-05T00:00:00Z",
-      },
-    ],
-  };
-  const html = render({ subscription: active, household: withSupervision });
-  assert.match(html, /Acompanhamento ativo/);
-  assert.match(html, /Acesso ao BookRush · Comentários/);
-  assert.match(html, /Revogar acompanhamento/);
-  const none = render({ subscription: active, household: owner });
-  assert.match(none, /Sem acompanhamento autorizado/);
-  assert.doesNotMatch(none, /Revogar acompanhamento/);
-});
-
-test("the scope chips are rendered for each active member", () => {
+test("adult member shows no authorization controls", () => {
   const html = render({
     subscription: active,
-    household: owner,
-    drafts: { [owner.members[0].id]: ["BOOKS_ACCESSED"] },
+    household: { ...owner, supervisions: [minor({ minor: false })] },
+  });
+  assert.match(html, /Adulto/);
+  assert.match(html, /Adultos não precisam de acompanhamento/);
+  assert.doesNotMatch(html, /Autorizar com estes acessos/);
+  assert.doesNotMatch(html, /Encerrar acompanhamento/);
+});
+
+test("unverified age shows no authorization controls", () => {
+  const html = render({
+    subscription: active,
+    household: { ...owner, supervisions: [minor({ minor: null })] },
+  });
+  assert.match(html, /Idade não verificada/);
+  assert.doesNotMatch(html, /Autorizar com estes acessos/);
+});
+
+test("minor without supervision can choose scopes and authorize them", () => {
+  const html = render({
+    subscription: active,
+    household: { ...owner, supervisions: [minor()] },
+    drafts: { [minorId]: ["PRODUCT_ACCESS", "COMMENTS"] },
+  });
+  assert.match(html, /Sem acompanhamento/);
+  assert.match(html, /Autorizar com estes acessos/);
+  assert.match(html, /<input type="checkbox"[^>]*checked=""[^>]*\/>/);
+  assert.match(html, /Comentários/);
+  assert.doesNotMatch(html, /Encerrar acompanhamento/);
+});
+
+test("required product access scope is shown as selected and cannot be unchecked", () => {
+  const html = render({
+    subscription: active,
+    household: { ...owner, supervisions: [minor()] },
+    drafts: { [minorId]: [] },
+  });
+  const required =
+    html.match(/<input type="checkbox"[^>]*disabled=""[^>]*\/>/g) ?? [];
+  assert.equal(required.length, 1);
+  assert.match(required[0], /checked=""/);
+});
+
+test("active supervision lists the granted scopes read-only and offers to end it", () => {
+  const html = render({
+    subscription: active,
+    household: {
+      ...owner,
+      supervisions: [
+        minor({
+          state: "ACTIVE",
+          scopes: ["PRODUCT_ACCESS", "COMMENTS"],
+          effectiveUntil: "2028-05-05T00:00:00Z",
+        }),
+      ],
+    },
+  });
+  assert.match(html, /Acompanhamento ativo até/);
+  assert.match(html, /Você acompanha: Acesso ao BookRush, Comentários/);
+  assert.match(html, /Encerrar acompanhamento/);
+  assert.doesNotMatch(html, /Autorizar com estes acessos/);
+  assert.match(html, /encerre o acompanhamento e autorize de novo/);
+});
+
+test("active supervision shows the books, activity and comments the holder may see", () => {
+  const html = render({
+    subscription: active,
+    household: {
+      ...owner,
+      supervisions: [
+        minor({
+          state: "ACTIVE",
+          scopes: ["BOOKS_ACCESSED", "READING_ACTIVITY", "COMMENTS"],
+          effectiveUntil: "2028-05-05T00:00:00Z",
+        }),
+      ],
+    },
+    activity: {
+      [minorId]: {
+        books: {
+          status: "ok",
+          items: [{ bookId: "b1", accessedAt: "2026-11-28T10:00:00Z" }],
+        },
+        days: {
+          status: "ok",
+          items: [{ date: "2026-11-28", minutes: 42, sessions: 2 }],
+        },
+        comments: {
+          status: "ok",
+          items: [
+            {
+              id: "c1",
+              bookId: "b1",
+              body: "Gostei muito",
+              createdAt: "2026-11-28T11:00:00Z",
+            },
+          ],
+        },
+        titles: { b1: "Dom Casmurro" },
+      },
+    },
   });
   assert.match(html, /Livros acessados/);
-  assert.match(html, /Atividade de leitura/);
+  assert.match(html, /Dom Casmurro/);
+  assert.match(html, /42 min · 2 sessões/);
+  assert.match(html, /Gostei muito/);
+});
+
+test("a failed data source shows its own message and does not hide the rest", () => {
+  const html = render({
+    subscription: active,
+    household: {
+      ...owner,
+      supervisions: [
+        minor({ state: "ACTIVE", scopes: ["BOOKS_ACCESSED", "COMMENTS"] }),
+      ],
+    },
+    activity: {
+      [minorId]: {
+        books: {
+          status: "error",
+          message:
+            "Os dados não estão disponíveis no momento. Tente novamente mais tarde.",
+        },
+        comments: { status: "ok", items: [] },
+        titles: {},
+      },
+    },
+  });
+  assert.match(html, /Os dados não estão disponíveis no momento/);
+  assert.match(html, /Nada registrado ainda/);
+});
+
+test("scope data is not shown for scopes the holder did not grant", () => {
+  const html = render({
+    subscription: active,
+    household: {
+      ...owner,
+      supervisions: [minor({ state: "ACTIVE", scopes: ["PRODUCT_ACCESS"] })],
+    },
+  });
+  assert.doesNotMatch(html, /Livros acessados/);
+  assert.doesNotMatch(html, /Atividade de leitura/);
+  assert.doesNotMatch(html, /Comentários/);
 });

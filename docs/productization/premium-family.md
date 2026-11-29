@@ -383,10 +383,27 @@ Um pedido pendente é aprovado com a interseção entre seus escopos e os escolh
 `FAMILY_SUPERVISION_SIMULATED_APPROVAL` (padrão `true` no Compose) e servem ao
 protótipo, sem verificação de responsabilidade.
 
-O titular vê em `GET /api/v1/family/me` a lista `supervisions` com estado
-(`REQUESTED`, `PENDING_VERIFICATION`, `ACTIVE`, `SUSPENDED`), escopos e validade de
-cada membro ativo. Os escopos disponíveis são `PRODUCT_ACCESS`, `BOOKS_ACCESSED`,
-`READING_ACTIVITY` e `COMMENTS`. Membros veem apenas a própria participação.
+O titular vê em `GET /api/v1/family/me` a lista `supervisions` com um item por membro
+ativo ou suspenso: `minor` (verdadeiro, falso, ou `null` quando a idade não pôde ser
+verificada), `state` (`REQUESTED`, `PENDING_VERIFICATION`, `ACTIVE`, `SUSPENDED`, ou
+`null` sem concessão), escopos e validade. A tela só oferece autorização para menores;
+adultos e idades não verificadas ficam sem o botão. Os escopos são `PRODUCT_ACCESS`
+(obrigatório), `BOOKS_ACCESSED`, `READING_ACTIVITY` e `COMMENTS`. Membros veem apenas a
+própria participação.
+
+Com acompanhamento `ACTIVE`, a tela carrega os dados supervisionados dos escopos
+concedidos pelo BFF de leitura: `GET /api/v1/reader/supervision/{memberId}/history`
+(`scope=BOOKS_ACCESSED` ou `READING_ACTIVITY`) e `GET /api/v1/reader/supervision/{memberId}/comments`.
+O `memberId` é o id do membro na família. Os títulos vêm do catálogo público
+(`/api/v1/books/{id}`), sem token. Cada seção falha isoladamente. Os endpoints dependem
+dos flags `READER_STATE_SUPERVISION_ENABLED`, `READER_BFF_SUPERVISION_ENABLED`,
+`READER_BFF_SUPERVISED_COMMENTS_ENABLED`, `SOCIAL_SUPERVISED_COMMENTS_ENABLED` e
+`KEYCLOAK_READING_SUPERVISION_ENABLED`, além de `READER_BFF_SUPERVISION_CLIENT_SECRET`.
+Sem eles, as seções mostram a mensagem de indisponibilidade. O web pede o escopo
+`supervision.read` no login.
+
+Para mudar os acessos de um acompanhamento ativo, a tela pede que o titular encerre e
+autorize de novo. A autorização vale a partir de cerca de um minuto depois da confirmação.
 
 ## Operação do host
 
