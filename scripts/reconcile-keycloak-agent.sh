@@ -25,17 +25,6 @@ if [[ "${KEYCLOAK_READING_SUPERVISION_ENABLED:-true}" == true && -z "${READER_BF
   export READER_BFF_SUPERVISION_CLIENT_SECRET
 fi
 
-# The reader-state and social product access clients follow the same rule: a new
-# environment has no secret yet, so generate one; deploy-compose.sh reads the live value.
-if [[ -z "${READER_STATE_PRODUCT_ACCESS_CLIENT_SECRET:-}" ]]; then
-  READER_STATE_PRODUCT_ACCESS_CLIENT_SECRET="$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"
-  export READER_STATE_PRODUCT_ACCESS_CLIENT_SECRET
-fi
-if [[ -z "${SOCIAL_PRODUCT_ACCESS_CLIENT_SECRET:-}" ]]; then
-  SOCIAL_PRODUCT_ACCESS_CLIENT_SECRET="$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"
-  export SOCIAL_PRODUCT_ACCESS_CLIENT_SECRET
-fi
-
 # Keep secrets already provisioned in the persistent realm. The agent owns
 # the ingestion credential, but must not require or replace the existing
 # admin-service secret when it is intentionally unavailable to Jenkins.
