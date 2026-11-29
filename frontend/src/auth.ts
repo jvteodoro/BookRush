@@ -80,6 +80,17 @@ export function setProductGate(gate: ProductGate) {
   productGate = gate;
 }
 
+/**
+ * Supervised reading data is a feature of the family tab. A failure there must not
+ * be read as a session or product denial: the gate would refresh the session and
+ * remount the whole reader, which sends the user back to the start.
+ */
+function featureDataPath(path: string) {
+  return /^\/api\/v1\/reader\/supervision\/[^/]+\/(history|comments)$/.test(
+    path,
+  );
+}
+
 function minimalPath(path: string) {
   return (
     path === sessionPath ||
@@ -160,7 +171,10 @@ export const authClient = {
     const url = new URL(input, origin);
     if (url.origin !== origin || !url.pathname.startsWith("/api/"))
       throw new Error("A API deve ser same-origin e allowlisted.");
-    const gate = minimalPath(url.pathname) ? undefined : productGate;
+    const gate =
+      minimalPath(url.pathname) || featureDataPath(url.pathname)
+        ? undefined
+        : productGate;
     const accessSignal = gate?.signal();
     if (gate && !accessSignal)
       throw new DOMException(
