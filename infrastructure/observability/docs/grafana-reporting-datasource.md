@@ -58,3 +58,10 @@ o valor fica vermelho. Livros e idiomas com menos de 5 leitores distintos são s
 `infrastructure/observability/docs/dashboards/screenshots/` guarda capturas dos dashboards de
 negócio e técnicos, renderizadas no Grafana 11.3 com dados de teste pela role somente leitura.
 Os painéis Prometheus aparecem sem dados nessas capturas, porque o ambiente de teste não tem Prometheus.
+
+## Origem dos valores em produção
+
+O pipeline de observabilidade lê `OBS_GRAFANA_REPORTING_USER`, `OBS_GRAFANA_REPORTING_PASSWORD` e
+`POSTGRES_DB` do ambiente protegido da aplicação (`/run/bookrush.env`), como o deploy já faz para
+os demais segredos. Não há credencial do Jenkins para esse valor. A role é reconciliada no Postgres
+de produção com `infrastructure/database/provision-grafana-readonly.sh`.
