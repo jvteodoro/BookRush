@@ -1,0 +1,22 @@
+# Datasource de relatórios do Grafana
+
+O Grafana lê os KPIs de negócio do schema `reporting` do PostgreSQL pelo datasource
+`bookrush-reporting`. A conta é somente leitura e não tem acesso a nenhum outro schema.
+
+## Provisionamento
+
+1. Defina no ambiente protegido (`.env`, nunca versionado): `OBS_GRAFANA_REPORTING_USER` e
+   `OBS_GRAFANA_REPORTING_PASSWORD`. Não há valor padrão para a senha.
+2. Reconcilie a conta: `bash infrastructure/database/provision-grafana-readonly.sh`.
+3. Suba a observabilidade: o Grafana exige as duas variáveis e `POSTGRES_DB`.
+
+## Garantias da conta
+
+- `SELECT` apenas em `reporting`; `behavior`, `catalog`, `reader_state` e demais são negados.
+- Transações somente leitura (`default_transaction_read_only = on`).
+- `statement_timeout` de 10 segundos e limite de 5 conexões.
+
+## Verificação
+
+- `SELECT` em `reporting` funciona; `SELECT` em `behavior` retorna "permission denied".
+- `CREATE TABLE` falha por transação somente leitura.
