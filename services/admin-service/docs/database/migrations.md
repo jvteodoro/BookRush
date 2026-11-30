@@ -154,7 +154,7 @@ o erro fica registrado sem interromper a atualização das demais projeções.
 
 ## V10: identidades diárias deduplicadas
 
-`V10__reporting_daily_identities.sql` cria `reporting.daily_identities`, com uma linha por dia
+`V51__reporting_daily_identities.sql` cria `reporting.daily_identities`, com uma linha por dia
 e população. `active_identities`, `newly_active_identities`, `weekly_active_identities` e `monthly_active_identities`
 contam pares distintos `(identity_issuer, identity_subject)` no dia e nas janelas de 7 e 30 dias
 entre plataformas, então uma pessoa ativa na web e no mobile conta uma vez. Não some as
