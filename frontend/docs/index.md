@@ -562,3 +562,10 @@ negativas relevantes. A perda de acesso desmonta a experiência de produto,
 cancela suas requisições e descarta a fila de eventos e os dados da sessão.
 Um erro temporário oferece nova tentativa. Um 401 após tentativa de refresh
 oferece reautenticação sem redirecionamento automático.
+
+## Carga do feed "Para você"
+
+A carga inicial chama `loadRecommendationFeedWithRetry` (`src/app/catalogApi.ts`). Ela tenta
+até três vezes quando a requisição falha, a resposta não é OK ou a lista vem vazia, com
+espera crescente de 1 s e 2 s. Sem isso, uma falha transitória deixava o feed vazio até
+recarregar a página. A latência do backend do feed não é tratada aqui.

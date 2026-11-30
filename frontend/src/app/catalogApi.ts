@@ -51,6 +51,25 @@ export async function loadRecommendationFeed(): Promise<RecommendationItem[]> {
   return payload.items ?? [];
 }
 
+// The feed is computed on demand and can be slow or briefly unavailable on the
+// first request of a session.  A single failed or empty attempt used to leave
+// "Para você" empty until the page was reloaded, so retry with growing waits.
+export async function loadRecommendationFeedWithRetry(
+  attempts = 3,
+  waitMs = (attempt: number) => 1000 * attempt,
+): Promise<RecommendationItem[]> {
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      const items = await loadRecommendationFeed();
+      if (items.length > 0 || attempt === attempts) return items;
+    } catch {
+      if (attempt === attempts) return [];
+    }
+    await new Promise((resolve) => setTimeout(resolve, waitMs(attempt)));
+  }
+  return [];
+}
+
 export async function loadSocialCounts(
   bookId: string,
 ): Promise<{ likes: number; comments: number; liked: boolean }> {
