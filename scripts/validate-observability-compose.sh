@@ -10,6 +10,9 @@ command -v docker >/dev/null || { echo "docker is required" >&2; exit 2; }
 # values must come from the protected environment used by the operator.
 export OBS_GRAFANA_ADMIN_PASSWORD="fixture-observability-password"
 export OBS_POSTGRES_EXPORTER_DATA_SOURCE_NAME="postgresql://bookrush:bookrush@postgres:5432/bookrush?sslmode=disable"
+export OBS_GRAFANA_REPORTING_USER="fixture-grafana-reporting"
+export OBS_GRAFANA_REPORTING_PASSWORD="fixture-grafana-reporting-password"
+export POSTGRES_DB="bookrush"
 
 docker compose -f "$compose_file" config --quiet
 services=$(docker compose -f "$compose_file" config --services)

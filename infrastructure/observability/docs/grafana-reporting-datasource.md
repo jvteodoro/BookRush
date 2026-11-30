@@ -65,3 +65,6 @@ O pipeline de observabilidade lê `OBS_GRAFANA_REPORTING_USER`, `OBS_GRAFANA_REP
 `POSTGRES_DB` do ambiente protegido da aplicação (`/run/bookrush.env`), como o deploy já faz para
 os demais segredos. Não há credencial do Jenkins para esse valor. A role é reconciliada no Postgres
 de produção com `infrastructure/database/provision-grafana-readonly.sh`.
+
+A validação de compose do pipeline (`scripts/validate-observability-compose.sh`) usa valores de
+fixture para as três variáveis, sem tocar nos valores reais.
