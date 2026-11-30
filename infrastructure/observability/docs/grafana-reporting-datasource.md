@@ -38,3 +38,6 @@ pasta `infrastructure/observability` inteira para o volume de configuração, co
 
 Todo dashboard de negócio mostra no topo a idade da projeção mais antiga; acima de 15 minutos
 o valor fica vermelho. Livros e idiomas com menos de 5 leitores distintos são suprimidos.
+- `business/feed.json` (uid `bookrush-business-feed`): FD-01 a FD-13 de decisão. A taxa de
+  abertura madura usa só dias com 7 dias fechados; estratégias são comparadas sem causalidade.
+
