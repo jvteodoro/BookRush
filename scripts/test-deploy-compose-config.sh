@@ -13,6 +13,7 @@ export KEYCLOAK_ADMIN_BASE=http://keycloak:8080/admin/realms/bookrush
 export KEYCLOAK_ADMIN_CLIENT_ID=bookrush-admin-service
 # Fixture only. Never use the local/protected env file in this test.
 export KEYCLOAK_ADMIN_CLIENT_SECRET=compose-contract-fixture
+export PUBLISHER_INGESTION_CALLBACK_TOKEN=publishing-compose-fixture
 export BOOKRUSH_PROTECTED_DISTRIBUTION=true BOOKRUSH_STORAGE_EDGE_CLOSED=true
 export BOOKRUSH_TRAEFIK_DYNAMIC_CONFIG="$(python3 scripts/render-traefik-config.py infrastructure/traefik/dynamic.yaml)"
 cat > "$workspace/old.compose.yaml" <<'YAML'

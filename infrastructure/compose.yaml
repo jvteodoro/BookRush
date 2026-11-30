@@ -712,7 +712,7 @@ services:
     networks: [bookrush]
 
   publisher-service:
-    image: bookrush/publisher-service:local
+    image: ${PUBLISHER_IMAGE:-bookrush/publisher-service:local}
     build:
       context: ..
       dockerfile: services/publisher-service/Dockerfile
@@ -726,6 +726,8 @@ services:
       BOOKRUSH_SECURITY_ENABLED: ${BOOKRUSH_SECURITY_ENABLED:-true}
       BOOKRUSH_PRODUCT_SECURITY_ISSUER: ${BOOKRUSH_PRODUCT_SECURITY_ISSUER:-https://keycloak-bookrush.jteodoro.tec.br/realms/bookrush}
       BOOKRUSH_ADMIN_SECURITY_ISSUER: ${BOOKRUSH_ADMIN_SECURITY_ISSUER:-https://keycloak-bookrush.jteodoro.tec.br/realms/bookrush-platform}
+      BOOKRUSH_PRODUCT_SECURITY_JWK_SET_URI: ${BOOKRUSH_PRODUCT_SECURITY_JWK_SET_URI:-http://keycloak:8080/realms/bookrush/protocol/openid-connect/certs}
+      BOOKRUSH_PRODUCT_SECURITY_AUDIENCE: ${BOOKRUSH_PRODUCT_SECURITY_AUDIENCE:-account}
       PUBLISHER_AUTHOR_CLIENTS: ${PUBLISHER_AUTHOR_CLIENTS:-bookrush-web,bookrush-mobile}
       BOOKRUSH_SECURITY_ISSUER: ${BOOKRUSH_ADMIN_SECURITY_ISSUER:-https://keycloak-bookrush.jteodoro.tec.br/realms/bookrush-platform}
       BOOKRUSH_SECURITY_JWK_SET_URI: ${BOOKRUSH_ADMIN_SECURITY_JWK_SET_URI:-http://keycloak:8080/realms/bookrush-platform/protocol/openid-connect/certs}

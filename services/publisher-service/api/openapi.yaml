@@ -172,7 +172,7 @@ paths:
 
   /api/v1/publisher/submissions/{id}/withdraw:
     post:
-      summary: Withdraw the caller’s published work
+      summary: Withdraw the caller’s published work and disable public catalog access
       security: [{publisherBearer: []}]
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -232,7 +232,7 @@ paths:
 
   /api/v1/publisher/submissions/{id}/review:
     post:
-      summary: Review a submission as an editorial operator
+      summary: Review a submission and publish its verified source after owner distribution attestation
       security: [{publisherBearer: []}]
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}

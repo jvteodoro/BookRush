@@ -59,7 +59,9 @@ pipeline {
 
     stage('Developer Portal e documentação') {
       steps {
-        sh 'docker run --rm --volumes-from "$HOSTNAME" -w "$PWD" python:3.12-slim bash -lc "apt-get update -qq && apt-get install -y -qq --no-install-recommends git >/dev/null && python -m pip install --quiet --disable-pip-version-check pyyaml jsonschema && git config --global --add safe.directory \"$PWD\" && bash scripts/validate-change.sh --ci"'
+        timeout(time: 5, unit: 'MINUTES') {
+          sh(label: 'Change gate local e offline', script: 'bash scripts/validate-change.sh --ci --offline')
+        }
         sh 'bash scripts/test-portal.sh --validation-only'
       }
     }
@@ -144,7 +146,6 @@ pipeline {
           }
         }
         sh 'docker build -t "$BOOK_CONTENT_IMAGE" -f services/book-content-service/Dockerfile .'
-        sh 'docker build -t "$PUBLISHER_IMAGE" -f services/publisher-service/Dockerfile .'
         sh 'docker build -t "$SUBSCRIPTION_IMAGE" -f services/subscription-service/Dockerfile .'
         sh 'docker build -t "$FAMILY_IMAGE" -f services/family-service/Dockerfile .'
         sh 'docker build -t "$SEAWEEDFS_IMAGE" -f infrastructure/seaweedfs/Dockerfile infrastructure/seaweedfs'
@@ -165,6 +166,12 @@ pipeline {
         sh 'docker build --target build -t "bookrush/admin-service-test:$BUILD_NUMBER" -f services/admin-service/Dockerfile .'
         sh 'docker run --rm "bookrush/admin-service-test:$BUILD_NUMBER" mvn -B verify'
         sh 'docker build -t "$ADMIN_SERVICE_IMAGE" -f services/admin-service/Dockerfile .'
+        sh 'docker build --target build -t "bookrush/publisher-test:$BUILD_NUMBER" -f services/publisher-service/Dockerfile .'
+        sh 'docker run --rm "bookrush/publisher-test:$BUILD_NUMBER" mvn -B verify'
+        sh 'docker build -t "$PUBLISHER_IMAGE" -f services/publisher-service/Dockerfile .'
+        timeout(time: 10, unit: 'MINUTES') {
+          sh 'CATALOG_MIGRATION_TEST_IMAGE="bookrush/catalog-test:$BUILD_NUMBER" PUBLISHER_TEST_IMAGE="$PUBLISHER_IMAGE" CATALOG_TEST_IMAGE="$BACKEND_IMAGE" INGESTION_TEST_IMAGE="$INGESTION_IMAGE" bash scripts/test-publishing-e2e.sh'
+        }
         sh 'docker build -t "$ADMIN_WEB_IMAGE" -f admin-web/Dockerfile .'
       }
     }

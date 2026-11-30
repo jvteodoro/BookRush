@@ -127,7 +127,7 @@ class PublisherOwnershipPostgresTest {
     when(presigned.url()).thenReturn(URI.create("https://storage.fixture/object").toURL());
     when(presigned.expiration()).thenReturn(Instant.now().plusSeconds(600));
     when(signer.presignPutObject(any(PutObjectPresignRequest.class))).thenReturn(presigned);
-    UUID upload = (UUID) ((Map<?, ?>) tx.execute(status -> uploads.request(id, Map.of("filename", "book.epub"), owner))).get("uploadId");
+    UUID upload = (UUID) ((Map<?, ?>) tx.execute(status -> uploads.request(id, Map.of("filename", "book.epub", "contentType", "application/epub+zip"), owner))).get("uploadId");
     var foreignDraft = UUID.randomUUID();
     db.update("INSERT INTO publisher.submission(id,subject_key,identity_issuer,identity_subject,title) VALUES (?,?,?,?,'second')",
         foreignDraft, owner.getName(), PublisherTestIdentity.PRODUCT, owner.getName());
@@ -135,8 +135,8 @@ class PublisherOwnershipPostgresTest {
     denied(HttpStatus.NOT_FOUND, () -> tx.execute(status -> uploads.finalizeUpload(id, upload, Map.of(), outsider)));
     verifyNoInteractions(s3);
     when(s3.headObject(any(HeadObjectRequest.class))).thenReturn(HeadObjectResponse.builder().contentLength(123L).build());
-    var first = tx.execute(status -> uploads.finalizeUpload(id, upload, Map.of("sha256", "hash"), owner));
-    assertEquals(first, tx.execute(status -> uploads.finalizeUpload(id, upload, Map.of("sha256", "hash"), owner)));
+    var first = tx.execute(status -> uploads.finalizeUpload(id, upload, Map.of("sha256", "a".repeat(64)), owner));
+    assertEquals(first, tx.execute(status -> uploads.finalizeUpload(id, upload, Map.of("sha256", "a".repeat(64)), owner)));
     verify(s3, times(1)).headObject(any(HeadObjectRequest.class));
 
     UUID book = UUID.randomUUID();
@@ -147,10 +147,10 @@ class PublisherOwnershipPostgresTest {
             new PublisherIngestionLinkController.LinkRequest(book, job, "ADMIN_UPLOAD", id.toString()))));
         done.get(5, TimeUnit.SECONDS);
         return null;
-      }).when(ingestion).process(eq(id), anyString(), anyString(), anyString(), anyString(), eq("hash"));
+      }).when(ingestion).process(eq(id), anyString(), anyString(), anyString(), anyString(), eq("a".repeat(64)));
       assertEquals("PROCESSING", ((Map<?, ?>) controller.submit(id, owner, null)).get("status"));
       controller.submit(id, owner, null);
-      verify(ingestion, times(1)).process(eq(id), anyString(), anyString(), anyString(), anyString(), eq("hash"));
+      verify(ingestion, times(1)).process(eq(id), anyString(), anyString(), anyString(), anyString(), eq("a".repeat(64)));
       denied(HttpStatus.CONFLICT, () -> tx.execute(status -> callback.link(id, "fixture-only",
           new PublisherIngestionLinkController.LinkRequest(UUID.randomUUID(), null, null, null))));
       assertEquals("bookrush-ingestion-legacy", db.queryForObject("SELECT linked_by_workload FROM publisher.submission WHERE id=?", String.class, id));
@@ -175,10 +175,13 @@ class PublisherOwnershipPostgresTest {
       }
     }
 
+    db.update("UPDATE publisher.submission SET status='UPLOADED' WHERE id=?",id);
+    tx.execute(status -> controller.rights(id,new PublisherController.Rights("DISTRIBUTION","GLOBAL","verified author",true),owner));
+    db.update("UPDATE publisher.submission SET status='PROCESSING' WHERE id=?",id);
     tx.execute(status -> controller.review(id, new PublisherController.Review("APPROVED", null, null), editor));
-    assertEquals(PublisherTestIdentity.EDITORIAL, db.queryForObject("SELECT identity_issuer FROM publisher.publication_review", String.class));
+    assertEquals(PublisherTestIdentity.EDITORIAL, db.queryForObject("SELECT identity_issuer FROM publisher.publication_review WHERE status='APPROVED'", String.class));
     assertEquals(PublisherTestIdentity.PRODUCT, db.queryForObject("SELECT identity_issuer FROM publisher.published_work", String.class));
-    assertEquals(1, ((java.util.List<?>) controller.reviewHistory(id, owner)).size());
+    assertEquals(2, ((java.util.List<?>) controller.reviewHistory(id, owner)).size());
     when(metrics.metrics(book, 30)).thenReturn(java.util.List.of());
     assertEquals("AVAILABLE", ((Map<?, ?>) reports.metrics(id, owner, 30)).get("status"));
     denied(HttpStatus.NOT_FOUND, () -> reports.metrics(id, outsider, 30));

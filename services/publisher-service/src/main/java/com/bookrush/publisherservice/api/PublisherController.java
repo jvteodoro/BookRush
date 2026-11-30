@@ -45,6 +45,8 @@ public class PublisherController {
   private final PublisherOwnership ownership;
   private final TransactionTemplate transaction;
   private final ObjectMapper json;
+  @org.springframework.beans.factory.annotation.Value("${publisher.storage.bucket:books-staging}")
+  private String stagingBucket = "books-staging";
 
   PublisherController(JdbcTemplate db, PublisherIngestionClient ingestion, BehaviorEventPublisher behavior,
       PublisherIdentity identities, PublisherOwnership ownership, PlatformTransactionManager transactions, ObjectMapper json) {
@@ -165,18 +167,23 @@ public class PublisherController {
       // Ingestion synchronously calls catalog-link, so no publisher database lock
       // can be held during this HTTP call.
       try {
-        ingestion.process(id, dispatch.title(), upload.objectKey(), "books-staging", upload.contentType(), upload.sha256());
+        ingestion.process(id, dispatch.title(), upload.objectKey(), stagingBucket, upload.contentType(), upload.sha256());
       } catch (RuntimeException failure) {
         db.update("UPDATE publisher.submission SET status=?,updated_at=now() "
             + "WHERE id=? AND " + OWN + " AND status='SUBMITTED'",
             dispatch.previousStatus(), id, actor.issuer(), actor.subject());
-        throw failure;
+        if (failure instanceof org.springframework.web.client.RestClientResponseException response
+            && Set.of(400, 415, 422).contains(response.getStatusCode().value())) {
+          throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "book validation failed; upload a valid file");
+        }
+        throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "ingestion unavailable; refresh and retry");
       }
       db.update("UPDATE publisher.submission SET status='PROCESSING',updated_at=now() "
           + "WHERE id=? AND " + OWN + " AND status='SUBMITTED'", id, actor.issuer(), actor.subject());
       state = db.queryForObject("SELECT status FROM publisher.submission WHERE id=? AND " + OWN, String.class,
           id, actor.issuer(), actor.subject());
     }
+    if ("PROCESSING".equals(state)) enqueueReview(id);
     if (dispatch.changed()) {
       behavior.publish("PUBLISHER_SUBMISSION_SUBMITTED", null, Map.of("submissionId", id, "status", state),
           authorization(request));
@@ -196,6 +203,7 @@ public class PublisherController {
         ORDER BY finalized_at DESC,id LIMIT 1
         """, rs -> rs.next() ? new Upload(rs.getString(1), rs.getString(2), rs.getString(3)) : null,
         id, actor.issuer(), actor.subject());
+    if (upload == null) throw new ResponseStatusException(HttpStatus.CONFLICT, "a finalized upload is required before review");
     db.update("UPDATE publisher.submission SET status='SUBMITTED',updated_at=now() WHERE id=? AND " + OWN,
         id, actor.issuer(), actor.subject());
     return new Dispatch("SUBMITTED", submission.status(), submission.title(), upload, true);
@@ -207,6 +215,8 @@ public class PublisherController {
     var actor = identities.author(principal);
     var submission = ownership.lock(id, actor);
     if ("WITHDRAWN".equals(submission.status())) return Map.of("submissionId", id, "status", "WITHDRAWN");
+    if (!"PUBLISHED".equals(submission.status())) throw PublisherOwnership.missing();
+    ingestion.publication(id, submission.catalogBookId(), UUID.randomUUID(), actor.issuer() + "|" + actor.subject(), "WITHDRAW");
     int updated = db.update("UPDATE publisher.published_work SET status='WITHDRAWN',withdrawn_at=now() "
         + "WHERE submission_id=? AND " + OWN + " AND status='PUBLISHED'", id, actor.issuer(), actor.subject());
     if (updated == 0) throw PublisherOwnership.missing();
@@ -222,7 +232,9 @@ public class PublisherController {
     return db.queryForList("""
         SELECT r.id,r.submission_id,s.title,r.status,r.reviewer_subject_key,r.reason_code,r.notes,r.created_at
         FROM publisher.publication_review r JOIN publisher.submission s ON s.id=r.submission_id
-        WHERE r.status='PENDING' ORDER BY r.created_at
+        WHERE r.status='PENDING' AND NOT EXISTS (
+          SELECT 1 FROM publisher.publication_review decided WHERE decided.submission_id=r.submission_id
+          AND decided.status<>'PENDING' AND decided.created_at>=r.created_at) ORDER BY r.created_at
         """);
   }
 
@@ -235,11 +247,12 @@ public class PublisherController {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "unsupported review status");
     }
     var submission = ownership.lockForReview(id);
-    if (!Set.of("SUBMITTED", "PROCESSING").contains(submission.status())) {
+    if ("PUBLISHED".equals(submission.status()) && "APPROVED".equals(status)) return Map.of("status", "APPROVED");
+    if (!"PROCESSING".equals(submission.status())) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, "submission cannot be reviewed in this state");
     }
-    if ("APPROVED".equals(status)) publish(submission);
     UUID reviewId = UUID.randomUUID();
+    if ("APPROVED".equals(status)) publish(submission, reviewId, reviewer);
     db.update("""
         INSERT INTO publisher.publication_review
           (id,submission_id,status,reviewer_subject_key,identity_issuer,identity_subject,reason_code,notes)
@@ -251,11 +264,23 @@ public class PublisherController {
     return Map.of("reviewId", reviewId, "status", status);
   }
 
-  private void publish(PublisherOwnership.Submission submission) {
+  private void enqueueReview(UUID id) {
+    db.update("INSERT INTO publisher.publication_review(id,submission_id,status,reviewer_subject_key) "
+        + "SELECT ?,?,'PENDING','system' WHERE NOT EXISTS (SELECT 1 FROM publisher.publication_review WHERE submission_id=? AND status='PENDING') ON CONFLICT (id) DO NOTHING",
+        UUID.nameUUIDFromBytes(("publisher-initial-review:" + id).getBytes(java.nio.charset.StandardCharsets.UTF_8)), id, id);
+  }
+
+  private void publish(PublisherOwnership.Submission submission, UUID reviewId, TechnicalIdentity reviewer) {
     if (submission.author() == null || submission.catalogBookId() == null || !submission.catalogLinked()) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, "known author and catalog link required");
     }
     var owner = submission.author();
+    if (db.queryForObject("SELECT count(*) FROM publisher.rights_attestation WHERE submission_id=? "
+        + "AND right_type='DISTRIBUTION' AND territory='GLOBAL' AND identity_issuer=? AND identity_subject=? AND claims_own_rights",
+        Integer.class, submission.id(), owner.issuer(), owner.subject()) == 0) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "distribution attestation required");
+    }
+    ingestion.publication(submission.id(), submission.catalogBookId(), reviewId, reviewer.issuer() + "|" + reviewer.subject(), "PUBLISH");
     int changed = db.update("""
         INSERT INTO publisher.published_work(id,submission_id,book_id,publisher_subject_key,identity_issuer,identity_subject)
         VALUES (?,?,?,?,?,?)

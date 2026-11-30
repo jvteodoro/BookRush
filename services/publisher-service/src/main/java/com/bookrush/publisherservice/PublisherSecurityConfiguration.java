@@ -58,7 +58,19 @@ public class PublisherSecurityConfiguration {
   JwtDecoder jwtDecoder(
       @Value("${spring.security.oauth2.resourceserver.jwt.jwk-set-uri}") String jwkSetUri,
       @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String issuer,
-      @Value("${bookrush.security.audience}") String audience) {
+      @Value("${bookrush.security.audience}") String audience,
+      @Value("${publisher.identity.product-issuer}") String productIssuer,
+      @Value("${BOOKRUSH_PRODUCT_SECURITY_JWK_SET_URI:http://keycloak:8080/realms/bookrush/protocol/openid-connect/certs}") String productJwks,
+      @Value("${BOOKRUSH_PRODUCT_SECURITY_AUDIENCE:account}") String productAudience) {
+    JwtDecoder editorial = trustedDecoder(jwkSetUri, issuer, audience);
+    JwtDecoder product = trustedDecoder(productJwks, productIssuer, productAudience);
+    return value -> {
+      try { return editorial.decode(value); }
+      catch (org.springframework.security.oauth2.jwt.JwtException denied) { return product.decode(value); }
+    };
+  }
+
+  private JwtDecoder trustedDecoder(String jwkSetUri, String issuer, String audience) {
     NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build();
     OAuth2TokenValidator<Jwt> issuerValidator = JwtValidators.createDefaultWithIssuer(issuer);
     OAuth2TokenValidator<Jwt> audienceValidator = token ->

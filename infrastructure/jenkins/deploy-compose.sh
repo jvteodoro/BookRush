@@ -55,6 +55,7 @@ resolve_service_image READER_BFF_IMAGE reader-bff-service
 resolve_service_image READER_STATE_IMAGE reader-state-service
 resolve_service_image READER_PROFILE_IMAGE reader-profile-service
 resolve_service_image SOCIAL_IMAGE social-service
+resolve_service_image PUBLISHER_IMAGE publisher-service
 
 # O job parametrizado pode carregar o Jenkinsfile da main antes de fazer
 # checkout de uma feature. Durante a transição para uma pipeline que publica as
@@ -120,6 +121,7 @@ for variable in FAMILY_IMAGE SUBSCRIPTION_IMAGE PUBLISHER_IMAGE BOOK_CONTENT_IMA
   fi
 done
 if $missing_images; then exit 1; fi
+python3 "$script_dir/prepare-publishing-env.py" /run/bookrush.env "$mode_env_file"
 "${compose[@]}" config --quiet
 old_backend="$(docker inspect --format '{{.Config.Image}}' bookrush-catalog-service-1 2>/dev/null || true)"
 old_frontend="$(docker inspect --format '{{.Config.Image}}' bookrush-frontend-1 2>/dev/null || true)"
@@ -134,6 +136,7 @@ old_reader_profile="$(docker inspect --format '{{.Config.Image}}' bookrush-reade
 old_social="$(docker inspect --format '{{.Config.Image}}' bookrush-social-service-1 2>/dev/null || true)"
 old_admin_service="$(docker inspect --format '{{.Config.Image}}' bookrush-admin-service-1 2>/dev/null || true)"
 old_admin_web="$(docker inspect --format '{{.Config.Image}}' bookrush-admin-web-1 2>/dev/null || true)"
+old_publisher="$(docker inspect --format '{{.Config.Image}}' bookrush-publisher-service-1 2>/dev/null || true)"
 old_gateway_config="$(docker exec bookrush-reverse-proxy-1 sh -ec '
   if [ -s /tmp/bookrush-traefik-dynamic.yaml ]; then
     cat /tmp/bookrush-traefik-dynamic.yaml
@@ -144,7 +147,7 @@ old_gateway_config="$(docker exec bookrush-reverse-proxy-1 sh -ec '
 keycloak_state="$(docker inspect --format '{{.State.Status}}' bookrush-keycloak-1 2>/dev/null || true)"
 diagnose() {
   docker logs --tail=70 bookrush-reverse-proxy-1 >&2 || true
-  for service in bookrush-keycloak-1 bookrush-catalog-service-1 bookrush-book-ingestion-service-1 bookrush-book-analytics-service-1 bookrush-book-analytics-runtime-1 bookrush-behavior-service-1 bookrush-recommendation-service-1 bookrush-reader-bff-service-1 bookrush-reader-state-service-1 bookrush-reader-profile-service-1 bookrush-social-service-1 bookrush-admin-service-1 bookrush-admin-web-1 bookrush-frontend-1; do
+  for service in bookrush-keycloak-1 bookrush-catalog-service-1 bookrush-book-ingestion-service-1 bookrush-book-analytics-service-1 bookrush-book-analytics-runtime-1 bookrush-behavior-service-1 bookrush-recommendation-service-1 bookrush-reader-bff-service-1 bookrush-reader-state-service-1 bookrush-reader-profile-service-1 bookrush-social-service-1 bookrush-admin-service-1 bookrush-admin-web-1 bookrush-publisher-service-1 bookrush-frontend-1; do
     echo "--- diagnóstico $service ---" >&2
     docker inspect --format 'state={{.State.Status}} exitCode={{.State.ExitCode}} error={{.State.Error}} health={{if .State.Health}}{{.State.Health.Status}}{{else}}n/a{{end}} image={{.Config.Image}}' "$service" >&2 || true
     if [[ "$service" == bookrush-admin-service-1 ]]; then
@@ -176,6 +179,7 @@ report_release_events() {
     (( duration_ms >= 0 )) || duration_ms=0
   fi
   local -a managed_images=(
+    'publisher-service|PUBLISHER_IMAGE|old_publisher'
     'catalog-service|BACKEND_IMAGE|old_backend'
     'frontend|FRONTEND_IMAGE|old_frontend'
     'book-ingestion-service|INGESTION_IMAGE|old_ingestion'
