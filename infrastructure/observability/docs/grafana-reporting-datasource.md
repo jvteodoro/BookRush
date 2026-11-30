@@ -28,3 +28,13 @@ O Grafana lê os KPIs de negócio do schema `reporting` do PostgreSQL pelo datas
 
 Cada pasta tem um provider próprio em `provisioning/dashboards/dashboards.yml`. O deploy copia a
 pasta `infrastructure/observability` inteira para o volume de configuração, com as subpastas.
+
+## Dashboards de negócio
+
+- `business/executive.json` (uid `bookrush-business-executive`): EX-01 a EX-06, além de
+  confiabilidade das projeções, funil de recomendação, conteúdo disponível e releases.
+- `business/growth.json` (uid `bookrush-business-growth`): GR-01 a GR-10. Retenção mostra
+  D1, D7 e D30 apenas para coortes maduras; outras aparecem como "imaturo".
+
+Todo dashboard de negócio mostra no topo a idade da projeção mais antiga; acima de 15 minutos
+o valor fica vermelho. Livros e idiomas com menos de 5 leitores distintos são suprimidos.
