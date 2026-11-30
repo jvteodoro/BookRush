@@ -112,7 +112,9 @@ export const publishingApi = {
       },
     );
   },
-  async reviewQueue(): Promise<{ submission_id: string; title: string }[]> {
+  async reviewQueue(): Promise<
+    { submission_id: string; title: string; catalog_linked?: boolean }[]
+  > {
     return (await http.get("/api/v1/publisher/review")).data;
   },
   async review(id: string, status: string): Promise<void> {

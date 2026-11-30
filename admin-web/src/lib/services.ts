@@ -44,14 +44,6 @@ export type AnnotationCampaign = {
   protocol_version?: string;
   sampling_config_hash?: string;
 };
-export type PublisherReview = {
-  submission_id: string;
-  title: string;
-  created_at: string;
-  catalog_book_id: string | null;
-  catalog_linked: boolean;
-};
-
 export type ReviewAsset = {
   id: string;
   assetType: string;
@@ -467,7 +459,6 @@ const sleep = (ms = 250) => new Promise((resolve) => setTimeout(resolve, ms));
 let mutableBooks = [...books];
 let mutableRuns = [...mockAnalytics];
 const sessions: TrainingSession[] = [];
-const publisherHttp = createHttp("/api/v1/publisher", () => undefined);
 const catalogHttp = createHttp(config.apis.catalog, () => undefined);
 const ingestionHttp = createHttp(config.apis.ingestion, () => undefined);
 const analyticsHttp = createHttp(config.apis.analytics, () => undefined);
@@ -751,30 +742,6 @@ export const services = {
   },
   async listBooks(query = "", page = 0, size = 50): Promise<BookCandidate[]> {
     return (await this.listBookPage(query, page, size)).items;
-  },
-  async listPublisherReviews(): Promise<PublisherReview[]> {
-    if (config.useMocks) return [];
-    try {
-      const { data } = await publisherHttp.get<PublisherReview[]>("/review");
-      return data;
-    } catch (error) {
-      throw problem(
-        error,
-        "Não foi possível carregar as submissões de autores.",
-      );
-    }
-  },
-  async approvePublisherSubmission(submissionId: string): Promise<void> {
-    try {
-      await publisherHttp.post(
-        `/submissions/${encodeURIComponent(submissionId)}/review`,
-        {
-          status: "APPROVED",
-        },
-      );
-    } catch (error) {
-      throw problem(error, "Não foi possível aprovar a submissão.");
-    }
   },
   async listReviewBooks(
     page = 0,

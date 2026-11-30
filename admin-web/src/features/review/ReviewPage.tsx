@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useDeferredValue, useEffect, useRef, useState } from "react";
 import { services, ReviewAsset, ReviewBook } from "../../lib/services";
+import { PublisherReviewQueue } from "../publisher/PublisherReviewQueue";
 
 type ReviewActionInput = {
   kind: "book" | "asset";
@@ -163,7 +164,7 @@ export function ReviewPage() {
         </Notice>
       )}
       {tab === "publisher" ? (
-        <PublisherReviewQueue />
+        <PublisherReviewQueue books={[]} />
       ) : tab === "queue" ? (
         <>
           <div className="review-controls" aria-label="Controles da fila">
@@ -255,58 +256,6 @@ export function ReviewPage() {
         />
       )}
     </section>
-  );
-}
-
-function PublisherReviewQueue() {
-  const queryClient = useQueryClient();
-  const submissions = useQuery({
-    queryKey: ["publisher-reviews"],
-    queryFn: services.listPublisherReviews,
-  });
-  const approval = useMutation({
-    mutationFn: services.approvePublisherSubmission,
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["publisher-reviews"] }),
-        queryClient.invalidateQueries({ queryKey: ["review-books"] }),
-        queryClient.invalidateQueries({ queryKey: ["approval-history"] }),
-      ]);
-    },
-  });
-
-  if (submissions.isLoading) return <p>Buscando submissões de autores…</p>;
-  if (submissions.error) {
-    return <Notice role="alert">{submissions.error.message}</Notice>;
-  }
-  if (!submissions.data?.length)
-    return <p>Nenhuma submissão aguardando revisão.</p>;
-
-  return (
-    <>
-      {approval.error && <Notice role="alert">{approval.error.message}</Notice>}
-      {submissions.data.map((submission) => (
-        <Surface
-          as="article"
-          className="review-book"
-          key={submission.submission_id}
-        >
-          <h2>{submission.title}</h2>
-          <p>{formatDate(submission.created_at)}</p>
-          {submission.catalog_linked ? (
-            <Button
-              variant="ghost"
-              disabled={approval.isPending}
-              onClick={() => approval.mutate(submission.submission_id)}
-            >
-              Aprovar submissão
-            </Button>
-          ) : (
-            <p>Aguardando vínculo com o catálogo.</p>
-          )}
-        </Surface>
-      ))}
-    </>
   );
 }
 
