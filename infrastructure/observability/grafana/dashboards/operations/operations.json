@@ -1,0 +1,2420 @@
+{
+  "uid": "bookrush-operations",
+  "title": "BookRush · Operações · Visão técnica",
+  "description": "OP, PL, FD técnico e DQ. Uma unidade por painel; estados como stat; rotas só com $service e top 10. Projeções SQL usam o role somente leitura do reporting.",
+  "tags": [
+    "operations"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "editable": false,
+  "templating": {
+    "list": [
+      {
+        "name": "service",
+        "label": "Serviço",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "bookrush-prometheus"
+        },
+        "includeAll": true,
+        "multi": true,
+        "query": {
+          "query": "label_values(http_server_requests_seconds_count{job=\"bookrush-java\"}, service)",
+          "refId": "svc"
+        },
+        "refresh": 2,
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "hide": 0
+      },
+      {
+        "name": "population",
+        "label": "População",
+        "type": "custom",
+        "query": "UNCLASSIFIED",
+        "current": {
+          "text": "UNCLASSIFIED",
+          "value": "UNCLASSIFIED"
+        },
+        "options": [
+          {
+            "text": "UNCLASSIFIED",
+            "value": "UNCLASSIFIED",
+            "selected": true
+          }
+        ],
+        "hide": 0
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Visão geral",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "OP-01 Disponibilidade dos alvos",
+      "description": "Porcentagem de alvos de scrape em up (serviços Java, Postgres, Redis, cAdvisor, node, Traefik, Keycloak).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "avg(up{job=~\"bookrush-java|postgres-exporter|redis-exporter|cadvisor|node-exporter|traefik|keycloak\"}) * 100",
+          "instant": true,
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 95
+              },
+              {
+                "color": "green",
+                "value": 99
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "5xx dos serviços Java (%)",
+      "description": "Razão de respostas 5xx sobre o total dos serviços Java, nos últimos 5 minutos. Sem tráfego mostra vazio.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "100 * sum(rate(http_server_requests_seconds_count{job=\"bookrush-java\",status=~\"5..\"}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count{job=\"bookrush-java\"}[5m])), 0.001)",
+          "instant": true,
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "OP-12 Alertas ativos",
+      "description": "Alertas em estado firing agora.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "count(ALERTS{alertstate=\"firing\"}) or vector(0)",
+          "instant": true,
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 0.5
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Feeds vazios, com erro ou timeout (%)",
+      "description": "Requisições do feed cujo resultado é empty, error ou timeout, sobre o total, em 5 minutos (bookrush_feed_requests_total).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "100 * sum(rate(bookrush_feed_requests_total{outcome=~\"empty|error|timeout\"}[5m])) / clamp_min(sum(rate(bookrush_feed_requests_total[5m])), 0.001)",
+          "instant": true,
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Latência p95 por serviço",
+      "description": "p95 de requisições HTTP por serviço, usando buckets de 0.1 a 5 segundos.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (service, le) (rate(http_server_requests_seconds_bucket{job=\"bookrush-java\"}[5m])))",
+          "legendFormat": "{{service}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "type": "row",
+      "title": "Rotas (OP-02, OP-03, OP-04): filtre por serviço; top 10",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "OP-02 Requisições por rota (req/s)",
+      "description": "Top 10 rotas por taxa, filtradas por $service.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "topk(10, sum by (service, uri) (rate(http_server_requests_seconds_count{job=\"bookrush-java\",service=~\"$service\"}[5m])))",
+          "legendFormat": "{{service}} {{uri}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "OP-04 Latência p95 por rota",
+      "description": "Top 10 rotas por p95, filtradas por $service. Latência p50 e p99 ficam no dashboard de diagnóstico.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "topk(10, histogram_quantile(0.95, sum by (service, uri, le) (rate(http_server_requests_seconds_bucket{job=\"bookrush-java\",service=~\"$service\"}[5m]))))",
+          "legendFormat": "{{service}} {{uri}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "OP-03 Erros 4xx por rota",
+      "description": "4xx separados de 5xx, top 10 por taxa.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "topk(10, sum by (service, uri) (rate(http_server_requests_seconds_count{job=\"bookrush-java\",service=~\"$service\",status=~\"4..\"}[5m])))",
+          "legendFormat": "{{service}} {{uri}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "OP-03 Erros 5xx por rota",
+      "description": "5xx separados de 4xx, top 10 por taxa.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 21,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "topk(10, sum by (service, uri) (rate(http_server_requests_seconds_count{job=\"bookrush-java\",service=~\"$service\",status=~\"5..\"}[5m])))",
+          "legendFormat": "{{service}} {{uri}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 12,
+      "type": "row",
+      "title": "Contêineres (OP-05)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 29,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "OP-05a CPU dos contêineres",
+      "description": "Uso de CPU em núcleos por contêiner do BookRush.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 30,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "sum by (name) (rate(container_cpu_usage_seconds_total{image!=\"\",name=~\".*bookrush.*\"}[5m]))",
+          "legendFormat": "{{name}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "OP-05b Memória (working set)",
+      "description": "Working set de memória por contêiner.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 30,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "sum by (name) (container_memory_working_set_bytes{image!=\"\",name=~\".*bookrush.*\"})",
+          "legendFormat": "{{name}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "OP-05c Eventos de OOM (1 h)",
+      "description": "Eventos de falta de memória na última hora, por contêiner.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 38,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "sum by (name) (increase(container_oom_events_total{image!=\"\",name=~\".*bookrush.*\"}[1h]))",
+          "legendFormat": "{{name}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 16,
+      "type": "row",
+      "title": "Dependências (OP-06 a OP-09)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 46,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "OP-06 PostgreSQL: conexões em uso vs. máximo",
+      "description": "Conexões do banco bookrush em uso e o limite max_connections.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 47,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "sum(pg_stat_database_numbackends{datname=\"bookrush\"})",
+          "legendFormat": "em uso"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "max(pg_settings_max_connections)",
+          "legendFormat": "máximo"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 18,
+      "type": "timeseries",
+      "title": "OP-06 PostgreSQL: deadlocks (1 h)",
+      "description": "Deadlocks acumulados na última hora (increase, não contador bruto).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 47,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "sum(increase(pg_stat_database_deadlocks{datname=\"bookrush\"}[1h]))",
+          "legendFormat": "deadlocks"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 19,
+      "type": "timeseries",
+      "title": "OP-06 PostgreSQL: cache de buffer (%)",
+      "description": "Acertos do cache de buffer sobre leituras.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 55,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "100 * sum(rate(pg_stat_database_blks_hit{job=\"postgres-exporter\",datname=\"bookrush\"}[5m])) / clamp_min(sum(rate(pg_stat_database_blks_hit{job=\"postgres-exporter\",datname=\"bookrush\"}[5m])) + sum(rate(pg_stat_database_blks_read{job=\"postgres-exporter\",datname=\"bookrush\"}[5m])), 1)",
+          "legendFormat": "cache"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 20,
+      "type": "timeseries",
+      "title": "OP-07 Redis: acertos (%) e evicções/h",
+      "description": "Razão de acertos e evicções na última hora.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 55,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "100 * sum(rate(redis_keyspace_hits_total[5m])) / clamp_min(sum(rate(redis_keyspace_hits_total[5m])) + sum(rate(redis_keyspace_misses_total[5m])), 1)",
+          "legendFormat": "acertos %"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "sum(increase(redis_evicted_keys_total[1h]))",
+          "legendFormat": "evicções/h"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 21,
+      "type": "timeseries",
+      "title": "OP-08 S3: operações por segundo",
+      "description": "Operações de armazenamento por tipo e resultado.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 63,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "sum by (operation, result) (rate(bookrush_storage_seconds_count{service=\"catalog-service\"}[5m]))",
+          "legendFormat": "{{operation}} {{result}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 22,
+      "type": "timeseries",
+      "title": "OP-08 S3: latência média",
+      "description": "Latência média por operação.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 63,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "sum by (operation) (rate(bookrush_storage_seconds_sum{service=\"catalog-service\"}[5m])) / clamp_min(sum by (operation) (rate(bookrush_storage_seconds_count{service=\"catalog-service\"}[5m])), 0.001)",
+          "legendFormat": "{{operation}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "OP-08 S3: erros",
+      "description": "Erros por operação.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 63,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "sum by (operation) (rate(bookrush_storage_seconds_count{service=\"catalog-service\",result=\"error\"}[5m]))",
+          "legendFormat": "{{operation}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "OP-09 Gateway: 5xx por código",
+      "description": "Respostas 5xx do Traefik por código.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 71,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "sum by (code) (rate(traefik_entrypoint_requests_total{job=\"traefik\",entrypoint!=\"metrics\",code=~\"5..\"}[5m]))",
+          "legendFormat": "{{code}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 25,
+      "type": "timeseries",
+      "title": "OP-09 Gateway e Keycloak: p95",
+      "description": "p95 do gateway e do Keycloak.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 71,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (entrypoint, le) (rate(traefik_entrypoint_request_duration_seconds_bucket{job=\"traefik\",entrypoint!=\"metrics\"}[5m])))",
+          "legendFormat": "gateway {{entrypoint}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job=\"keycloak\"}[5m])))",
+          "legendFormat": "keycloak"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 26,
+      "type": "row",
+      "title": "Feed técnico (FD-06, FD-07, FD-08/12, FD-11)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 79,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 27,
+      "type": "timeseries",
+      "title": "FD-06 Caminhos do feed",
+      "description": "Contadores de FALLBACK, SHADOW e PERSONALIZED.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 80,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "sum by (outcome) (rate(bookrush_feed_personalized_path_total[5m]))",
+          "legendFormat": "{{outcome}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 28,
+      "type": "timeseries",
+      "title": "FD-06 Motivos de fallback",
+      "description": "Motivos fora de ready e shadow, incluindo OFF e degradação ON.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 80,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "sum by (outcome) (rate(bookrush_feed_personalized_reason_total{outcome!~\"ready|shadow\"}[5m]))",
+          "legendFormat": "{{outcome}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 29,
+      "type": "timeseries",
+      "title": "FD-07 Latência por etapa (p95)",
+      "description": "p95 por etapa do ranking.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 88,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (stage, le) (rate(bookrush_feed_stage_duration_seconds_bucket[5m])))",
+          "legendFormat": "{{stage}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 30,
+      "type": "timeseries",
+      "title": "FD-11 Sobreposição shadow",
+      "description": "Fração de sobreposição com o ranking de controle.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 88,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "sum(rate(bookrush_feed_personalized_shadow_overlap_total[5m])) / clamp_min(sum(rate(bookrush_feed_personalized_shadow_compared_total[5m])), 1)",
+          "legendFormat": "overlap"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 31,
+      "type": "timeseries",
+      "title": "FD-08 Candidatos",
+      "description": "Candidatos por resultado.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 96,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "sum by (outcome) (rate(bookrush_feed_candidates_total[5m]))",
+          "legendFormat": "{{outcome}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 32,
+      "type": "row",
+      "title": "Dados técnicos (DQ-01, DQ-02, DQ-05, DQ-07)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 104,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 33,
+      "type": "timeseries",
+      "title": "DQ-01 Eventos de qualidade",
+      "description": "Contagem de eventos de reconciliação do comportamento.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 105,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "bookrush_behavior_data_quality_events",
+          "legendFormat": "{{outcome}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 34,
+      "type": "timeseries",
+      "title": "DQ-02 Outbox pendente",
+      "description": "Eventos pendentes no outbox do comportamento.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 105,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "bookrush_behavior_outbox_pending",
+          "legendFormat": "pendentes"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 35,
+      "type": "timeseries",
+      "title": "DQ-05 Frescor das projeções",
+      "description": "Idade desde a última atualização de cada projeção. Acima de 15 minutos fica vermelho.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 113,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "time() - bookrush_reporting_projection_last_refresh_timestamp_seconds",
+          "legendFormat": "{{projection}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 900
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 36,
+      "type": "row",
+      "title": "Pipelines técnicas (PL-01 a PL-06)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 121,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 37,
+      "type": "timeseries",
+      "title": "PL-01 Estágios de ingestão",
+      "description": "Itens por resultado de estágio.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 122,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "sum by (result) (rate(bookrush_ingestion_items_total[5m]))",
+          "legendFormat": "{{result}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 38,
+      "type": "timeseries",
+      "title": "PL-02 Fila de ingestão por estado",
+      "description": "Tarefas por estado.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 122,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "sum by (state) (bookrush_ingestion_queue_tasks)",
+          "legendFormat": "{{state}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 39,
+      "type": "timeseries",
+      "title": "PL-02 Idade da tarefa pendente mais antiga",
+      "description": "Por estado PENDING e RETRY_WAIT.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 130,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "max by (state) (bookrush_ingestion_queue_oldest_task_age_seconds{state=~\"PENDING|RETRY_WAIT\"})",
+          "legendFormat": "{{state}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 40,
+      "type": "stat",
+      "title": "PL-02 Leases expirados em RUNNING",
+      "description": "Tarefas em execução com lease expirado.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 130,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "sum(bookrush_ingestion_queue_expired_leases{state=\"RUNNING\"})",
+          "instant": true,
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 41,
+      "type": "timeseries",
+      "title": "PL-03 Resultados de analytics",
+      "description": "Jobs por resultado.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 138,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "sum by (outcome) (rate(bookrush_analytics_jobs_total[5m]))",
+          "legendFormat": "{{outcome}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 42,
+      "type": "timeseries",
+      "title": "PL-04 Latência por fase (p95)",
+      "description": "p95 por fase do analytics.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 138,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (phase, le) (rate(bookrush_analytics_phase_duration_seconds_bucket[15m])))",
+          "legendFormat": "{{phase}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 43,
+      "type": "timeseries",
+      "title": "PL-05 Falhas de analytics",
+      "description": "Falhas por estágio.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 146,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "sum by (stage) (rate(bookrush_analytics_failures_total[15m]))",
+          "legendFormat": "{{stage}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 44,
+      "type": "timeseries",
+      "title": "PL-06 Runtime de ML (p95)",
+      "description": "Latência p95 do runtime de modelos.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 146,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (operation, le) (rate(bookrush_analytics_runtime_request_duration_seconds_bucket[15m])))",
+          "legendFormat": "{{operation}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 45,
+      "type": "row",
+      "title": "Relatórios operacionais (SQL sobre reporting)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 154,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 46,
+      "type": "table",
+      "title": "Pipeline: último snapshot por serviço",
+      "description": "Estados de jobs e fases no último snapshot. Substitui o relatório Pipeline do admin-web.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 155,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT service AS serviço, job_status AS job, status_count AS quantidade, oldest_pending_age_seconds AS idade_pendente_s, failure_count AS falhas, throughput FROM reporting.pipeline_snapshot WHERE collected_at = (SELECT max(collected_at) FROM reporting.pipeline_snapshot) ORDER BY 1, 2"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 47,
+      "type": "table",
+      "title": "Fila de ingestão: último snapshot",
+      "description": "Substitui o relatório IngestionQueue do admin-web.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 155,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT queue_status AS estado, task_count AS tarefas, round(oldest_task_age_seconds/60.0) AS idade_mais_antiga_min, expired_lease_count AS leases_expirados FROM reporting.ingestion_queue_snapshot WHERE collected_at = (SELECT max(collected_at) FROM reporting.ingestion_queue_snapshot) ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 48,
+      "type": "table",
+      "title": "Fases do pipeline (últimos 7 dias)",
+      "description": "Substitui o relatório PipelinePhase. Duração em ms; p95 e p99 por fase e código de erro.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 163,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT day AS dia, phase AS fase, error_code AS erro, sum(completed_count) AS concluídas, sum(failed_count) AS falhas, sum(stuck_count) AS travadas, max(p95_duration_ms) AS p95_ms FROM reporting.pipeline_phase_daily WHERE $__timeFilter(day) GROUP BY day, phase, error_code ORDER BY 1 DESC, 2"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 49,
+      "type": "table",
+      "title": "Ingestão diária por status de item",
+      "description": "Substitui o relatório IngestionDaily.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 163,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT day AS dia, item_status AS status, sum(item_count) AS itens, sum(failed_items) AS falhas FROM reporting.ingestion_daily WHERE $__timeFilter(day) GROUP BY day, item_status ORDER BY 1 DESC, 2"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 50,
+      "type": "table",
+      "title": "Backlog e frescor (último snapshot)",
+      "description": "Substitui o relatório Backlog. Idade da pendência em minutos.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 171,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT source_type AS origem, queue_name AS fila, pending_count AS pendentes, round(oldest_pending_age_seconds/60.0) AS idade_min, failed_count AS falhas, stuck_count AS travados, refresh_status AS estado FROM reporting.backlog_snapshot WHERE collected_at = (SELECT max(collected_at) FROM reporting.backlog_snapshot) ORDER BY 1, 2"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 51,
+      "type": "timeseries",
+      "title": "Qualidade de eventos por dia",
+      "description": "Substitui o relatório Quality/DQ. Aceitos, rejeitados e pendências do outbox.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 171,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT day::timestamp AS time, accepted_events AS aceitos, rejected_events AS rejeitados, outbox_pending AS outbox_pendente FROM reporting.event_quality_daily WHERE $__timeFilter(day) ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 53,
+      "type": "row",
+      "title": "Releases e rastreamento (OP-10, OP-11)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 188,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 54,
+      "type": "table",
+      "title": "OP-10 Releases e deploys",
+      "description": "Builds, deploys e rollbacks registrados pelo Jenkins. Versão e status por job.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 189,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT occurred_at AS time, job_name AS job, build_number AS build, event_type AS tipo, status, service_name AS serviço, image_digest AS digest FROM reporting.release_event WHERE $__timeFilter(occurred_at) ORDER BY occurred_at DESC LIMIT 100"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 55,
+      "type": "table",
+      "title": "OP-11 Rastreamento de dependências (Tempo)",
+      "description": "Traces lentos do BFF e das dependências, a partir do Tempo. Abra um trace para ver BFF → recomendação → analítica/comportamento e PostgreSQL.",
+      "datasource": {
+        "type": "tempo",
+        "uid": "bookrush-tempo"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 197,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "bookrush-tempo"
+          },
+          "queryType": "traceqlSearch",
+          "limit": 20,
+          "filters": [
+            {
+              "id": "duration",
+              "operator": ">",
+              "scope": "span",
+              "tag": "duration",
+              "value": "1s",
+              "valueType": "duration"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 56,
+      "type": "row",
+      "title": "Dados e governança (DQ-03, DQ-04, DQ-06, DQ-08)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 205,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 57,
+      "type": "timeseries",
+      "title": "DQ-03 Atribuição por resultado",
+      "description": "Eventos correlacionados, orgânicos e inválidos por resultado, por dia.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 206,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT day::timestamp AS time, attribution_status AS status, sum(outcome_count) AS eventos FROM reporting.attribution_daily WHERE $__timeFilter(day) GROUP BY day, attribution_status ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 58,
+      "type": "table",
+      "title": "DQ-04 Reconciliação de impressões",
+      "description": "Ledger de impressões contra os fatos visíveis do comportamento: divergências e duplicidades.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 206,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT day AS dia, ledger_impression_count AS ledger, behavior_unique_impression_count AS comportamento_único, mismatched_impression_count AS divergências, duplicate_event_count AS duplicados FROM reporting.reconciliation_daily WHERE $__timeFilter(day) ORDER BY 1 DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 59,
+      "type": "table",
+      "title": "DQ-06 Schema e telemetria",
+      "description": "Versão de schema, versão do cliente e motivos de rejeição, com desconhecidos separados.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 214,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT event_type AS evento, schema_version AS schema, client_version AS cliente, reject_reason AS motivo_rejeição, sum(record_count) AS registros, sum(unknown_event_count) AS desconhecidos FROM reporting.event_schema_daily WHERE $__timeFilter(day) GROUP BY 1,2,3,4 ORDER BY registros DESC LIMIT 50"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 60,
+      "type": "table",
+      "title": "DQ-08 Auditoria de acesso a reporting",
+      "description": "Ações de leitura e exportação de reporting por dia. Sem conteúdo nem identidades nos logs.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 222,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT day AS dia, action AS ação, sum(event_count) AS eventos, max(unique_actors) AS atores_distintos FROM reporting.access_audit_daily WHERE $__timeFilter(day) GROUP BY day, action ORDER BY 1 DESC, 2"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 61,
+      "type": "timeseries",
+      "title": "OP-03 HTTP 5xx ratio by Java service",
+      "description": "Razão 5xx por serviço Java, só com tráfego no intervalo (guarda de tráfego).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 230,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "(100 * sum by (service) (rate(http_server_requests_seconds_count{job=\"bookrush-java\",service=~\"$service\",status=~\"5..\"}[5m])) / sum by (service) (rate(http_server_requests_seconds_count{job=\"bookrush-java\",service=~\"$service\"}[5m]))) and on (service) (sum by (service) (rate(http_server_requests_seconds_count{job=\"bookrush-java\",service=~\"$service\"}[5m])) > 0)",
+          "legendFormat": "{{service}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 62,
+      "type": "timeseries",
+      "title": "OP-06 PostgreSQL commits e rollbacks/s",
+      "description": "Transações confirmadas e revertidas do banco bookrush por segundo.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 230,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "sum by (datname) (rate(pg_stat_database_xact_commit{job=\"postgres-exporter\",datname=\"bookrush\"}[5m]))",
+          "legendFormat": "commit {{datname}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "sum by (datname) (rate(pg_stat_database_xact_rollback{job=\"postgres-exporter\",datname=\"bookrush\"}[5m]))",
+          "legendFormat": "rollback {{datname}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 63,
+      "type": "timeseries",
+      "title": "OP-09 Keycloak: resultados HTTP",
+      "description": "Resultados e status HTTP do Keycloak por segundo.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 238,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "sum by (outcome, status) (rate(http_server_requests_seconds_count{job=\"keycloak\"}[5m]))",
+          "legendFormat": "{{outcome}} {{status}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 52,
+      "type": "text",
+      "title": "Notas de leitura",
+      "gridPos": {
+        "x": 0,
+        "y": 246,
+        "w": 24,
+        "h": 4
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "Painéis Prometheus mostram séries em tempo real. Painéis SQL leem o schema reporting e são atualizados pelas projeções (ver idade no topo). Diagnóstico de JVM, GC, threads e TSDB fica em **BookRush · Operações · Diagnóstico**."
+      }
+    }
+  ]
+}

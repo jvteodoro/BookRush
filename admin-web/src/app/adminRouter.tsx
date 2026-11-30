@@ -45,11 +45,6 @@ const OperationsPage = lazy(() =>
     default: m.OperationsPage,
   })),
 );
-const DashboardHub = lazy(() =>
-  import("../features/dashboards/DashboardHub").then((m) => ({
-    default: m.DashboardHub,
-  })),
-);
 const PublisherStatisticsPage = lazy(() =>
   import("../features/publisher/PublisherStatisticsPage").then((m) => ({
     default: m.PublisherStatisticsPage,
@@ -93,7 +88,6 @@ export function createAdminRouter() {
           { path: "training", element: lazyElement(TrainingPage) },
           { path: "publisher", element: lazyElement(PublisherStatisticsPage) },
           { path: "operations", element: lazyElement(OperationsPage) },
-          { path: "dashboards", element: lazyElement(DashboardHub) },
         ],
       },
     ],

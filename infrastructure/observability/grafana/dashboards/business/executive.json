@@ -1,0 +1,968 @@
+{
+  "uid": "bookrush-business-executive",
+  "title": "BookRush · Negócio · Visão executiva",
+  "description": "EX-01 a EX-06. Decide: o produto está ganhando ou perdendo pessoas, leitura e recomendação? Toda identidade é deduplicada entre plataformas; contagens não são somadas entre pessoas ou dias fora de contadores aditivos.",
+  "tags": [
+    "business",
+    "executive"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5m",
+  "time": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "editable": false,
+  "annotations": {
+    "list": [
+      {
+        "name": "Releases",
+        "enable": true,
+        "datasource": {
+          "type": "postgres",
+          "uid": "bookrush-reporting"
+        },
+        "iconColor": "orange",
+        "rawQuery": true,
+        "editorMode": "code",
+        "rawSql": "SELECT occurred_at AS time, job_name || ' #' || build_number || ' ' || status AS text FROM reporting.release_event WHERE $__timeFilter(occurred_at)"
+      }
+    ]
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "population",
+        "label": "População",
+        "type": "custom",
+        "query": "UNCLASSIFIED",
+        "current": {
+          "text": "UNCLASSIFIED",
+          "value": "UNCLASSIFIED"
+        },
+        "options": [
+          {
+            "text": "UNCLASSIFIED",
+            "value": "UNCLASSIFIED",
+            "selected": true
+          }
+        ],
+        "description": "População de contas. Só UNCLASSIFIED hoje: contas de teste e internas não são separadas na projeção.",
+        "hide": 0
+      },
+      {
+        "name": "strategy",
+        "label": "Estratégia",
+        "type": "query",
+        "datasource": {
+          "type": "postgres",
+          "uid": "bookrush-reporting"
+        },
+        "includeAll": true,
+        "multi": true,
+        "query": "SELECT DISTINCT strategy FROM reporting.feed_daily ORDER BY 1",
+        "refresh": 2,
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "description": "Estratégia de recomendação do ledger de feed.",
+        "hide": 0
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Confiabilidade dos dados",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Idade do dado mais antigo (min)",
+      "description": "Maior idade entre as projeções deste dashboard. Vermelho acima de 15 minutos: os números podem estar defasados.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT round(extract(epoch FROM now() - max(last_successful_refresh))/60) AS value FROM reporting.projection_health WHERE projection_name IN ('daily_identities','reader_day','feed_daily','content_supply_snapshot')"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "m",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 15
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 3,
+      "type": "table",
+      "title": "Status das projeções",
+      "description": "Estado e idade da última atualização de cada projeção usada aqui. Falha ou idade acima de 15 minutos exige investigação antes de decidir.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 1,
+        "w": 18,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT projection_name AS projeção, refresh_status AS estado, round(extract(epoch FROM now() - last_successful_refresh)/60) AS idade_min, definition_version AS versão FROM reporting.projection_health WHERE projection_name IN ('daily_identities','reader_day','feed_daily','content_supply_snapshot') ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "row",
+      "title": "EX-01 Atividade (identidades deduplicadas entre plataformas)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "DAU (último dia)",
+      "description": "Identidades distintas (issuer + subject) ativas no dia, somadas entre web e mobile sem contar duas vezes.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT active_identities AS value FROM reporting.daily_identities WHERE population = '$population' ORDER BY day DESC LIMIT 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "WAU (últimos 7 dias)",
+      "description": "Identidades distintas nos 7 dias terminados no último dia.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 6,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT weekly_active_identities AS value FROM reporting.daily_identities WHERE population = '$population' ORDER BY day DESC LIMIT 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "MAU (últimos 30 dias)",
+      "description": "Identidades distintas nos 30 dias terminados no último dia.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 6,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT monthly_active_identities AS value FROM reporting.daily_identities WHERE population = '$population' ORDER BY day DESC LIMIT 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "Sessões no período",
+      "description": "Sessões de leitura no período, somadas entre plataformas (contagem aditiva).",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 6,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT coalesce(sum(sessions), 0) AS value FROM reporting.reader_day WHERE $__timeFilter(day) AND population = '$population'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "Leituras significativas por plataforma",
+      "description": "Leitores distintos por livro com pelo menos 60 segundos de sessão, contados dentro de cada plataforma. Não some as linhas: a mesma pessoa pode aparecer nas duas plataformas.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 12,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT platform AS plataforma, sum(meaningful_reads) AS leituras_significativas, round(sum(active_seconds)/60.0) AS minutos_lidos FROM reporting.reader_day WHERE $__timeFilter(day) AND population = '$population' GROUP BY platform ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 10,
+      "type": "table",
+      "title": "Período atual × anterior (EX-06)",
+      "description": "Compara o período selecionado com o período de mesma duração imediatamente anterior. Variação em % só quando o período anterior for maior que zero.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 10,
+        "w": 12,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH b AS (SELECT $__timeFrom()::date AS cur_from, $__timeTo()::date AS cur_to,\n                 ($__timeTo()::date - $__timeFrom()::date + 1) AS span),\n kpi AS (\n   SELECT 'Sessões' AS kpi,\n     sum(r.sessions) FILTER (WHERE r.day BETWEEN b.cur_from AND b.cur_to) AS atual,\n     sum(r.sessions) FILTER (WHERE r.day BETWEEN b.cur_from - b.span AND b.cur_from - 1) AS anterior\n   FROM reporting.reader_day r, b WHERE r.population = '$population' AND r.day BETWEEN b.cur_from - b.span AND b.cur_to\n   UNION ALL\n   SELECT 'Minutos lidos',\n     round(sum(r.active_seconds) FILTER (WHERE r.day BETWEEN b.cur_from AND b.cur_to)/60.0),\n     round(sum(r.active_seconds) FILTER (WHERE r.day BETWEEN b.cur_from - b.span AND b.cur_from - 1)/60.0)\n   FROM reporting.reader_day r, b WHERE r.population = '$population' AND r.day BETWEEN b.cur_from - b.span AND b.cur_to\n   UNION ALL\n   SELECT 'Pico diário de identidades',\n     max(d.active_identities) FILTER (WHERE d.day BETWEEN b.cur_from AND b.cur_to),\n     max(d.active_identities) FILTER (WHERE d.day BETWEEN b.cur_from - b.span AND b.cur_from - 1)\n   FROM reporting.daily_identities d, b WHERE d.population = '$population' AND d.day BETWEEN b.cur_from - b.span AND b.cur_to\n   UNION ALL\n   SELECT 'Itens servidos (feed)',\n     sum(f.served_count) FILTER (WHERE f.day BETWEEN b.cur_from AND b.cur_to),\n     sum(f.served_count) FILTER (WHERE f.day BETWEEN b.cur_from - b.span AND b.cur_from - 1)\n   FROM reporting.feed_daily f, b WHERE f.population = '$population' AND f.day BETWEEN b.cur_from - b.span AND b.cur_to\n )\nSELECT kpi, atual, anterior,\n  CASE WHEN anterior > 0 THEN round(100.0 * (atual - anterior) / anterior, 1) END AS variacao_pct\nFROM kpi"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 11,
+      "type": "row",
+      "title": "EX-02 Funil de recomendação (mesma janela, somas de contagens)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 12,
+      "type": "bargauge",
+      "title": "Funil servido → visível → abriu → leu 10% → concluiu",
+      "description": "Somas de contagens no período por estratégia escolhida. Taxas entre etapas usam a mesma janela; a leitura de conversão por coorte madura fica em FD-02.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT etapa, valor FROM (SELECT 1 AS ord, 'Servidos' AS etapa, sum(served_count) AS valor FROM reporting.feed_daily WHERE $__timeFilter(day) AND population = '$population' AND strategy IN ($strategy) UNION ALL SELECT 2, 'Visíveis', sum(viewable_count) FROM reporting.feed_daily WHERE $__timeFilter(day) AND population = '$population' AND strategy IN ($strategy) UNION ALL SELECT 3, 'Abriram', sum(attributed_open_count) FROM reporting.feed_daily WHERE $__timeFilter(day) AND population = '$population' AND strategy IN ($strategy) UNION ALL SELECT 4, 'Leram 10%', sum(attributed_read_10_count) FROM reporting.feed_daily WHERE $__timeFilter(day) AND population = '$population' AND strategy IN ($strategy) UNION ALL SELECT 5, 'Concluíram', sum(attributed_complete_count) FROM reporting.feed_daily WHERE $__timeFilter(day) AND population = '$population' AND strategy IN ($strategy)) f ORDER BY ord"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true
+        }
+      }
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Atividade por dia: DAU, WAU e MAU",
+      "description": "Identidades distintas por dia, deduplicadas entre plataformas. Um ponto por dia dentro do período.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 17,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT day::timestamp AS time, active_identities AS \"DAU\", weekly_active_identities AS \"WAU\", monthly_active_identities AS \"MAU\" FROM reporting.daily_identities WHERE $__timeFilter(day) AND population = '$population' ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 14,
+      "type": "row",
+      "title": "EX-04 Engajamento e minutos",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Minutos lidos por dia",
+      "description": "Minutos ativos somados entre plataformas (aditivo).",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT day::timestamp AS time, round(sum(active_seconds)/60.0) AS minutos FROM reporting.reader_day WHERE $__timeFilter(day) AND population = '$population' GROUP BY day ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "m"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "Novas identidades por dia",
+      "description": "Identidades cuja primeira atividade registrada cai no dia.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 26,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT day::timestamp AS time, newly_active_identities AS novas FROM reporting.daily_identities WHERE $__timeFilter(day) AND population = '$population' ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 17,
+      "type": "row",
+      "title": "EX-05 Conteúdo disponível (snapshot mais recente)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 18,
+      "type": "bargauge",
+      "title": "Oferta de conteúdo no último snapshot",
+      "description": "Contagens aninhadas (livros ativos ⊇ versões analisadas ⊇ trechos elegíveis ⊇ trechos rankeados). Não some nem compare como fluxo.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH s AS (SELECT * FROM reporting.content_supply_snapshot ORDER BY collected_at DESC LIMIT 1) SELECT 1 AS ord, 'Livros ativos' AS etapa, active_books AS valor FROM s UNION ALL SELECT 2, 'Versões com arquivo disponível', available_asset_versions FROM s UNION ALL SELECT 3, 'Versões analisadas', analyzed_asset_versions FROM s UNION ALL SELECT 4, 'Trechos elegíveis', eligible_excerpts FROM s UNION ALL SELECT 5, 'Trechos rankeados', ranked_excerpts FROM s ORDER BY ord"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true
+        }
+      }
+    },
+    {
+      "id": 19,
+      "type": "row",
+      "title": "Releases (anotações de deploy)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 43,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 20,
+      "type": "table",
+      "title": "Releases recentes",
+      "description": "Builds e deploys registrados pelo Jenkins em reporting.release_event.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 44,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT occurred_at AS time, job_name AS job, build_number AS build, event_type AS tipo, status, service_name AS serviço FROM reporting.release_event WHERE $__timeFilter(occurred_at) ORDER BY occurred_at DESC LIMIT 50"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 21,
+      "type": "row",
+      "title": "EX-03 Saúde do produto",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 52,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 22,
+      "type": "stat",
+      "title": "EX-03 Projeções com falha",
+      "description": "Projeções do reporting que não estão em SUCCESS. Zero é o esperado.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 53,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT count(*) FILTER (WHERE refresh_status <> 'SUCCESS') AS value FROM reporting.projection_health",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 23,
+      "type": "stat",
+      "title": "EX-03 Serviços Java fora",
+      "description": "Serviços Java com scrape em down.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 53,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "count(up{job=\"bookrush-java\"} == 0) or vector(0)",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 24,
+      "type": "stat",
+      "title": "EX-03 Feeds vazios, com erro ou timeout (%)",
+      "description": "Requisições do feed com resultado empty, error ou timeout, nos últimos 5 minutos.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 53,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "100 * sum(rate(bookrush_feed_requests_total{outcome=~\"empty|error|timeout\"}[5m])) / clamp_min(sum(rate(bookrush_feed_requests_total[5m])), 0.001)",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    }
+  ]
+}
