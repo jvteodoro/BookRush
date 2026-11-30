@@ -102,3 +102,10 @@ O Ingress base do Kubernetes encaminha `/api` apenas ao catálogo. Para uma
 instalação que use esse caminho, habilite a mesma política no catálogo com
 credenciais do workload e valide o isolamento do storage da instalação
 antes do corte. O E2E cobre a topologia Compose com Traefik.
+
+## Bibliografia pública
+
+`CATALOG_SECURITY_PUBLIC_BIBLIOGRAPHY` (padrão `true` no compose) mantém pública a listagem e os
+detalhes de livro, como o catálogo era antes da checagem de acesso de produto. Sem isso, o
+recommendation-service não consegue buscar candidatos anonimamente e o feed fica vazio (502 e 401).
+Mídias (`reader-assets`, EPUB, links de download) continuam protegidas pela regra de acesso de produto.

@@ -724,3 +724,9 @@ arquivo, para testar a porta publicada sem enviar a URL ao proxy do agente.
 incluindo limpeza com erro, preservação de status e resumo final visível. Após
 restore físico, o diagnóstico consulta o container recriado e preserva o código
 do curl, em vez de tentar ler logs do ID já removido.
+
+## Bibliografia pública do catálogo
+
+`CATALOG_SECURITY_PUBLIC_BIBLIOGRAPHY` vem `true` por padrão no compose. Com acesso de produto
+ligado, o catálogo protege listagem e detalhes de livro; o recommendation-service busca candidatos
+sem token de usuário, então o feed só monta com essa flag. Mídias continuam protegidas.
