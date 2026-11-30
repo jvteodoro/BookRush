@@ -37,8 +37,8 @@ OBS_POSTGRES_EXPORTER_DATA_SOURCE_NAME=postgresql://<usuario>:<senha>@postgres:5
 BOOKRUSH_NETWORK_NAME=bookrush_bookrush
 OBS_GRAFANA_OIDC_ENABLED=false
 OBS_GRAFANA_OIDC_CLIENT_ID=bookrush-grafana
-# OBS_GRAFANA_OIDC_CLIENT_SECRET=<protected secret>
-# GRAFANA_OIDC_CLIENT_SECRET=<protected secret used by Keycloak reconcile>
+# OBS_GRAFANA_OIDC_CLIENT_SECRET é lido ao vivo do Keycloak (cliente bookrush-grafana) pelo job de observabilidade;
+# não há cópia separada do segredo.
 # GRAFANA_OIDC_REDIRECT_URI e GRAFANA_OIDC_WEB_ORIGIN têm padrão versionado em
 # infrastructure/keycloak/render-config.py (https://grafana-bookrush.jteodoro.tec.br).
 # Defina-os só em ambientes com outro host público.
