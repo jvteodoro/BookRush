@@ -10,7 +10,7 @@ import { chromium } from "playwright";
 test("editorial queue approves after retry and owner can withdraw", async () => {
   const bundle = await build({
     stdin: {
-      contents: `import React from'react';import{createRoot}from'react-dom/client';import{QueryClient,QueryClientProvider}from'@tanstack/react-query';import{PublisherStatisticsPage}from'./src/features/publisher/PublisherStatisticsPage';import{setAccessToken}from'./src/lib/http';setAccessToken('editor-fixture');createRoot(document.getElementById('root')).render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><PublisherStatisticsPage/></QueryClientProvider>);`,
+      contents: `import React from'react';import{createRoot}from'react-dom/client';import{QueryClient,QueryClientProvider}from'@tanstack/react-query';import{PublisherStatisticsPage}from'./src/features/publisher/PublisherStatisticsPage';import{PublisherEditorialPage}from'./src/features/publisher/PublisherEditorialPage';import{setAccessToken}from'./src/lib/http';const author=location.pathname==='/author';setAccessToken(author?'author-fixture':'editor-fixture');createRoot(document.getElementById('root')).render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}>{author?<PublisherStatisticsPage/>:<PublisherEditorialPage/>}</QueryClientProvider>);`,
       resolveDir: fileURLToPath(new URL("../", import.meta.url)),
       loader: "tsx",
     },
@@ -44,6 +44,11 @@ test("editorial queue approves after retry and owner can withdraw", async () => 
     });
     res.setHeader("Content-Type", "application/json");
     if (req.url === "/api/v1/publisher/submissions") {
+      if (req.headers.authorization !== "Bearer author-fixture") {
+        res.statusCode = 403;
+        res.end("{}");
+        return;
+      }
       res.end(
         JSON.stringify([{ id: "owned", title: "Editorial fixture", status }]),
       );
@@ -89,6 +94,8 @@ test("editorial queue approves after retry and owner can withdraw", async () => 
       .filter({ hasText: "Não foi possível atualizar a publicação" })
       .waitFor();
     await page.getByRole("button", { name: "Aprovar publicação" }).click();
+    await page.getByText("Nenhum livro aguardando revisão.").waitFor();
+    await page.goto(`http://127.0.0.1:${server.address().port}/author`);
     await page.getByRole("button", { name: "Retirar publicação" }).waitFor();
     assert.equal(status, "PUBLISHED");
     await page.getByRole("button", { name: "Retirar publicação" }).click();
@@ -98,7 +105,11 @@ test("editorial queue approves after retry and owner can withdraw", async () => 
     assert.equal(status, "WITHDRAWN");
     assert.ok(
       requests.every(
-        (request) => request.authorization === "Bearer editor-fixture",
+        (request) =>
+          request.authorization ===
+          (request.path.endsWith("/review")
+            ? "Bearer editor-fixture"
+            : "Bearer author-fixture"),
       ),
     );
     assert.equal(

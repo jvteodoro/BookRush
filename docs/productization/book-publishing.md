@@ -1,6 +1,6 @@
 # Envio de livros próprios
 
-O menu Publicador do leitor abre `/admin/publisher` com a ação **Publicar e
+O menu Publicador do leitor abre `/admin/author` com a ação **Publicar e
 acompanhar meus livros**. A API de autoria exige identidade do realm produto; a revisão editorial usa
 uma sessão distinta do realm de plataforma. O vínculo de dono usa issuer e subject.
 
@@ -82,3 +82,19 @@ os dois emissores confiáveis, com audience e JWKS próprios, sem equivalência 
 email ou subject isolado. A declaração DISTRIBUTION/GLOBAL exige claimsOwnRights.
 A interface de autoria precisa usar a sessão produto; uma sessão da console
 editorial recebe 403 nas operações de autoria conforme essa fronteira.
+
+## Entrada correta de autor
+
+`/admin/author` é uma entrada independente da SPA, com sessão do realm produto
+bookrush e client bookrush-web, sem sidebar ou chamadas administrativas. A sessão
+SSO do leitor pode ser reutilizada; tokens nunca são transportados na URL. A
+navegação é uma carga completa, separando token e cache da sessão editorial.
+O autor vê **Publicar um livro**, salva o rascunho, escolhe EPUB/PDF e envia para
+revisão. Falha da lista não oculta o formulário; 401 e 403 têm mensagens próprias.
+
+`/admin/publisher` usa a sessão editorial e oferece **Publicar um livro** para
+abrir a entrada de autor no host público canônico, além da fila de revisão.
+Não consulta a lista pessoal com o token editorial. Essa chamada era recusada
+com 403 e o formulário ficava condicionado ao sucesso dessa lista, causando a
+tela vazia com apenas “Tentar novamente”. Não se concede autoria à conta admin.
+O backend mantém ownership por issuer/subject e clients de autor permitidos.

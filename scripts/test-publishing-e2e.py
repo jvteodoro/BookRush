@@ -92,6 +92,8 @@ with tempfile.TemporaryDirectory() as directory:
     call(publisher,path,bearer=token(audience=['wrong']),expected=401)
     call(publisher,'/api/v1/publisher/review',bearer=owner,expected=403)
     call(publisher,path,'OPTIONS',headers={'Origin':'http://publisher.test','Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'authorization,content-type'})
+    call(publisher,path,bearer=admin,expected=403)
+    call(publisher,path,'POST',{'title':'Editorial identity cannot author'},admin,expected=403)
     draft=call(publisher,path,'POST',{'title':'Publisher E2E '+uuid.uuid4().hex},owner); submission=draft['id']; item=path+'/'+submission
     call(publisher,item,bearer=other,expected=404)
     call(publisher,item+'/submit','POST',bearer=owner,expected=409)

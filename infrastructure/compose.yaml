@@ -857,6 +857,9 @@ services:
         VITE_GRAFANA_URL: ${ADMIN_WEB_GRAFANA_URL:-https://grafana-bookrush.jteodoro.tec.br}
         VITE_KEYCLOAK_URL: ${KEYCLOAK_PUBLIC_URL:-https://keycloak-bookrush.jteodoro.tec.br}
         VITE_KEYCLOAK_REALM: ${ADMIN_WEB_KEYCLOAK_REALM:-bookrush-platform}
+        VITE_AUTHOR_KEYCLOAK_REALM: ${ADMIN_WEB_AUTHOR_REALM:-bookrush}
+        VITE_AUTHOR_KEYCLOAK_CLIENT_ID: ${ADMIN_WEB_AUTHOR_CLIENT_ID:-bookrush-web}
+        VITE_PUBLIC_APP_URL: ${BOOKRUSH_PUBLIC_URL:-https://bookrush.jteodoro.tec.br}
         VITE_KEYCLOAK_CLIENT_ID: ${ADMIN_WEB_KEYCLOAK_CLIENT_ID:-labsoft-admin-web}
         VITE_CATALOG_API_URL: ${ADMIN_WEB_CATALOG_API_URL:-/api}
         VITE_INGESTION_API_URL: ${ADMIN_WEB_INGESTION_API_URL:-/ingestion}

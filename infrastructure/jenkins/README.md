@@ -724,3 +724,16 @@ arquivo, para testar a porta publicada sem enviar a URL ao proxy do agente.
 incluindo limpeza com erro, preservação de status e resumo final visível. Após
 restore físico, o diagnóstico consulta o container recriado e preserva o código
 do curl, em vez de tentar ler logs do ID já removido.
+
+### Entrada de autor no build administrativo
+
+A imagem admin-web contém `/admin/author` com autenticação produto e a entrada
+editorial `/admin/publisher`. O client produto existente permite o callback do
+host público `/admin/author`; não há nova migration nem concessão de privilégio.
+O build executa quatro testes Chromium de publicação, incluindo a passagem da
+console para a sessão de autor e o formulário após erro temporário da lista.
+Os defaults VITE_AUTHOR_KEYCLOAK_REALM=bookrush e
+VITE_AUTHOR_KEYCLOAK_CLIENT_ID=bookrush-web devem corresponder ao issuer/client
+permitidos no publisher-service. Em outro host público, defina
+VITE_PUBLIC_APP_URL no build. Valide a imagem administrativa e o frontend do
+leitor juntos para atualizar também o link do menu.
