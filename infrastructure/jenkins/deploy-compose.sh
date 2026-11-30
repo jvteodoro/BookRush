@@ -257,7 +257,6 @@ export KEYCLOAK_ADMIN_TOKEN_URI KEYCLOAK_ADMIN_BASE KEYCLOAK_ADMIN_CLIENT_ID
 live_admin_client_secret=""
 live_behavior_s2s_client_secret=""
 live_analytics_s2s_client_secret=""
-live_catalog_product_access_client_secret=""
 if [[ -n "$keycloak_admin_password" ]]; then
   # config-cli can leave role mappings unchanged for an existing service
   # account. Reapply the minimum product-realm roles immediately before this
@@ -294,21 +293,11 @@ if [[ -n "$keycloak_admin_password" ]]; then
     -e KEYCLOAK_USER="$keycloak_admin_user" \
     -e KEYCLOAK_PASSWORD="$keycloak_admin_password" \
     python:3.12-slim python3 - < "$repo_dir/infrastructure/keycloak/read-client-secret.py" 2>/dev/null || true)"
-  live_catalog_product_access_client_secret="$(docker run --rm -i --network bookrush_bookrush \
-    -e KEYCLOAK_URL=http://keycloak:8080 \
-    -e KEYCLOAK_REALM=bookrush-platform \
-    -e KEYCLOAK_CLIENT_ID=bookrush-catalog-product-access-s2s \
-    -e KEYCLOAK_USER="$keycloak_admin_user" \
-    -e KEYCLOAK_PASSWORD="$keycloak_admin_password" \
-    python:3.12-slim python3 - < "$repo_dir/infrastructure/keycloak/read-client-secret.py" 2>/dev/null || true)"
 fi
 KEYCLOAK_ADMIN_CLIENT_SECRET="${live_admin_client_secret:-$configured_admin_client_secret}"
 BEHAVIOR_S2S_CLIENT_SECRET="${live_behavior_s2s_client_secret:-$configured_behavior_s2s_client_secret}"
 FEED_EXCERPTS_CLIENT_SECRET="${live_analytics_s2s_client_secret:-$configured_analytics_s2s_client_secret}"
 FEED_ANALYTICS_RANKING_CLIENT_SECRET="$FEED_EXCERPTS_CLIENT_SECRET"
-CATALOG_PRODUCT_ACCESS_CLIENT_SECRET="${live_catalog_product_access_client_secret:-}"
-[[ -n "$CATALOG_PRODUCT_ACCESS_CLIENT_SECRET" ]] || { echo "Segredo do cliente bookrush-catalog-product-access-s2s não lido do Keycloak." >&2; exit 2; }
-export CATALOG_PRODUCT_ACCESS_CLIENT_SECRET
 
 # Reader BFF supervision client: the live secret wins, so this deploy and the
 # Keycloak client always agree after reconcile (the agent generates it on a new
