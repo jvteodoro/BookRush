@@ -25,6 +25,8 @@ export function PublisherReviewQueue({
         queryKey: ["publisher-editorial-review"],
       });
       void client.invalidateQueries({ queryKey: ["publisher-submissions"] });
+      void client.invalidateQueries({ queryKey: ["review-books"] });
+      void client.invalidateQueries({ queryKey: ["approval-history"] });
     },
   });
   const withdraw = useMutation({
@@ -34,6 +36,7 @@ export function PublisherReviewQueue({
   });
   return (
     <>
+      {editorial && queue.isLoading && <p>Buscando submissões de autores…</p>}
       {editorial && queue.isError && (
         <Notice role="alert">
           Não foi possível carregar a revisão editorial. Confira sua sessão e
@@ -59,8 +62,11 @@ export function PublisherReviewQueue({
           {queue.data.map((book) => (
             <div key={book.submission_id}>
               <strong>{book.title}</strong>{" "}
+              {book.catalog_linked === false && (
+                <p>Aguardando vínculo com o catálogo.</p>
+              )}
               <Button
-                disabled={decision.isPending}
+                disabled={decision.isPending || book.catalog_linked === false}
                 onClick={() =>
                   decision.mutate({
                     id: book.submission_id,

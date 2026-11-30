@@ -115,12 +115,16 @@ with tempfile.TemporaryDirectory() as directory:
     assert call(publisher,item+'/submit','POST',bearer=owner)['status']=='PROCESSING'
     assert call(publisher,item+'/submit','POST',bearer=owner)['status']=='PROCESSING'
     book=call(publisher,item,bearer=owner)['catalog_book_id']
+    queue_path='/api/v1/publisher/review'
+    queued=[row for row in call(publisher,queue_path,bearer=admin) if row['submission_id']==submission]
+    assert len(queued)==1 and queued[0]['catalog_linked'] and queued[0]['catalog_book_id']==book
     assets=call(catalog,f'/api/admin/books/{book}/assets',bearer=admin)
     assert len([asset for asset in assets if asset['role']=='SOURCE'])==1
     assert not any(asset['role']=='PUBLIC' for asset in assets), 'unreviewed upload was exposed'
     call(publisher,item+'/review','POST',{'status':'APPROVED'},owner,expected=403)
     call(publisher,item+'/review','POST',{'status':'APPROVED'},admin)
     assert call(publisher,item,bearer=owner)['status']=='PUBLISHED'
+    assert not any(row['submission_id']==submission for row in call(publisher,queue_path,bearer=admin))
     assets=call(catalog,f'/api/admin/books/{book}/assets',bearer=admin)
     public_asset=next(asset for asset in assets if asset['role']=='PUBLIC')
     link=call(catalog,f"/api/books/{book}/assets/{public_asset['id']}/download-url")

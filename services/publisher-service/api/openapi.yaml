@@ -226,7 +226,21 @@ paths:
       summary: Read the editorial review queue
       security: [{publisherBearer: []}]
       responses:
-        '200': {description: Operation completed}
+        '200':
+          description: Submissions being processed or awaiting an editorial decision
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [submission_id, title, created_at, catalog_linked]
+                  properties:
+                    submission_id: {type: string, format: uuid}
+                    title: {type: string}
+                    created_at: {type: string, format: date-time}
+                    catalog_book_id: {type: string, format: uuid, nullable: true}
+                    catalog_linked: {type: boolean}
         '401': {description: Missing or invalid JWT}
         '403': {description: Authenticated identity is outside the permitted role}
 

@@ -56,6 +56,10 @@ do comando. A submissão passa a `PROCESSING` e as consultas expõem também
 
 ## Membership e revisão
 
+Na console administrativa, abra **Review Queue → Submissões de autores**.
+A fila mostra submissões em processamento e libera a aprovação quando o
+vínculo de ingestão com o catálogo está confirmado.
+
 O primeiro uso de uma submissão cria uma membership `ACTIVE` idempotente para
 o publicador. Memberships `SUSPENDED` e `REVOKED` não podem criar ou alterar
 submissões. `GET /api/v1/publisher/memberships` lista memberships do subject.

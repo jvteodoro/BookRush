@@ -29,15 +29,7 @@ def main() -> int:
         lambda match: match.group("indent") + ("service: noop@internal" if close_storage else "service: " + match.group("public_service")),
         source,
     )
-    asset_pattern = re.compile(
-        r"^\{\{ if eq \(env \"BOOKRUSH_PROTECTED_DISTRIBUTION\"\) \"true\" \}\}\n"
-        r"(?P<asset>    catalog-asset-inspection:\n(?:      .*\n|\n)*?)"
-        r"\{\{ end \}\}",
-        re.MULTILINE,
-    )
-    asset_replacement = lambda match: match.group("asset") if protected else ""
-    rendered, asset_count = asset_pattern.subn(asset_replacement, rendered)
-    if count != 3 or asset_count != 1 or "{{" in rendered or "}}" in rendered:
+    if count != 3 or "{{" in rendered or "}}" in rendered:
         print("Traefik config contém bloco condicional desconhecido ou incompleto", file=sys.stderr)
         return 1
     sys.stdout.write(rendered)

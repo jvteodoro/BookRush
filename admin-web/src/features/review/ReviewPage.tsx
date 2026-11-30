@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useDeferredValue, useEffect, useRef, useState } from "react";
 import { services, ReviewAsset, ReviewBook } from "../../lib/services";
+import { PublisherReviewQueue } from "../publisher/PublisherReviewQueue";
 
 type ReviewActionInput = {
   kind: "book" | "asset";
@@ -55,7 +56,7 @@ function formatDate(value?: string) {
 
 export function ReviewPage() {
   const qc = useQueryClient();
-  const [tab, setTab] = useState<"queue" | "history">("queue");
+  const [tab, setTab] = useState<"queue" | "publisher" | "history">("queue");
   const [page, setPage] = useState(0);
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
@@ -116,11 +117,13 @@ export function ReviewPage() {
             decisão fica registrada e uma aprovação pode ser revogada.
           </p>
         </div>
-        <span className="sessionbadge">
-          {tab === "queue"
-            ? `${books.data?.totalItems ?? 0} aguardando`
-            : `${history.data?.totalItems ?? 0} decisões`}
-        </span>
+        {tab !== "publisher" && (
+          <span className="sessionbadge">
+            {tab === "queue"
+              ? `${books.data?.totalItems ?? 0} aguardando`
+              : `${history.data?.totalItems ?? 0} decisões`}
+          </span>
+        )}
       </PageHeader>
       <Tabs
         className="review-tabs"
@@ -139,6 +142,13 @@ export function ReviewPage() {
         </Button>
         <Button
           variant="ghost"
+          className={tab === "publisher" ? "active" : ""}
+          onClick={() => setTab("publisher")}
+        >
+          Submissões de autores
+        </Button>
+        <Button
+          variant="ghost"
           className={tab === "history" ? "active" : ""}
           onClick={() => {
             setTab("history");
@@ -153,7 +163,9 @@ export function ReviewPage() {
           {error instanceof Error ? error.message : "A operação foi rejeitada."}
         </Notice>
       )}
-      {tab === "queue" ? (
+      {tab === "publisher" ? (
+        <PublisherReviewQueue books={[]} />
+      ) : tab === "queue" ? (
         <>
           <div className="review-controls" aria-label="Controles da fila">
             <SearchField
@@ -217,24 +229,26 @@ export function ReviewPage() {
           revoke={revoke}
         />
       )}
-      <Toolbar className="">
-        <Button
-          variant="ghost"
-          disabled={page === 0}
-          onClick={() => setPage((current) => current - 1)}
-        >
-          Página anterior
-        </Button>
-        <Button
-          variant="ghost"
-          disabled={
-            (tab === "queue" ? books.data?.last : history.data?.last) ?? true
-          }
-          onClick={() => setPage((current) => current + 1)}
-        >
-          Próxima página
-        </Button>
-      </Toolbar>
+      {tab !== "publisher" && (
+        <Toolbar className="">
+          <Button
+            variant="ghost"
+            disabled={page === 0}
+            onClick={() => setPage((current) => current - 1)}
+          >
+            Página anterior
+          </Button>
+          <Button
+            variant="ghost"
+            disabled={
+              (tab === "queue" ? books.data?.last : history.data?.last) ?? true
+            }
+            onClick={() => setPage((current) => current + 1)}
+          >
+            Próxima página
+          </Button>
+        </Toolbar>
+      )}
       {previewAsset && (
         <AssetPreview
           preview={previewAsset}
