@@ -18,11 +18,11 @@ class PublisherSubmissionTest extends PublisherWorkflowFixture {
   }
   @Test void finalizedUploadStartsIngestionAndEntersReviewQueue() throws Exception {
     fixture("UPLOADED",true);assertEquals("PROCESSING",((Map<?,?>)controller.submit(id,PublisherTestIdentity.author("owner"),new MockHttpServletRequest())).get("status"));
-    verify(ingestion).process(id,"My book","fixture.epub","books-staging","application/epub+zip","a".repeat(64));
+    verify(ingestion).process(id,"My book","fixture.epub","books-staging","application/epub+zip","a".repeat(64), null, null);
     verify(db).update(contains("INSERT INTO publisher.publication_review"),any(),eq(id),eq(id));
   }
   @Test void ingestionFailureRestoresUploadedStateSoTheOwnerCanRetry() throws Exception {
-    fixture("UPLOADED",true);doThrow(new IllegalStateException("unavailable")).when(ingestion).process(any(),any(),any(),any(),any(),any());
+    fixture("UPLOADED",true);doThrow(new IllegalStateException("unavailable")).when(ingestion).process(any(),any(),any(),any(),any(),any(), any(), any());
     assertEquals(503,assertThrows(ResponseStatusException.class,()->controller.submit(id,PublisherTestIdentity.author("owner"),new MockHttpServletRequest())).getStatusCode().value());
     verify(db).update(contains("SET status=?"),eq("UPLOADED"),eq(id),eq(owner.issuer()),eq("owner"));
   }

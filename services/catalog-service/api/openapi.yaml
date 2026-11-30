@@ -575,7 +575,7 @@ paths:
       responses:
         '204': {description: Livro aprovado}
         '404': {description: Livro não encontrado}
-        '409': {description: Livro não está aguardando revisão}
+        '409': {description: Livro fora de revisão ou aprovação obrigatória pela fila do publicador}
       security:
       - assetAdmin: []
   /api/admin/books/{bookId}/revoke-approval:
@@ -1542,6 +1542,7 @@ components:
         description: {type: string}
         status: {type: string}
         updatedAt: {type: string, format: date-time}
+        publisherSubmission: {type: boolean, description: Approval must use the publisher editorial workflow.}
         assets:
           type: array
           items: {$ref: '#/components/schemas/ReviewAsset'}

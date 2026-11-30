@@ -1,6 +1,7 @@
 package com.bookrush.ingestion.jobs;
 
 import com.bookrush.ingestion.catalog.CanonicalCatalogPort;
+import com.bookrush.ingestion.catalog.SubjectCatalogClient;
 import com.bookrush.ingestion.catalog.CatalogAssetClient;
 import com.bookrush.ingestion.catalog.PublisherSubmissionLinkClient;
 import com.bookrush.ingestion.storage.RawStorageProperties;
@@ -26,6 +27,7 @@ public class PublisherAssetIngestionController {
   private final S3Client s3;
   private final CanonicalCatalogPort catalog;
   private final CatalogAssetClient assets;
+  private final SubjectCatalogClient subjects;
   private final PublisherSubmissionLinkClient links;
   private final String callbackToken;
 
@@ -34,17 +36,20 @@ public class PublisherAssetIngestionController {
       S3Client s3,
       CanonicalCatalogPort catalog,
       CatalogAssetClient assets,
+      SubjectCatalogClient subjects,
       PublisherSubmissionLinkClient links,
       @Value("${ingestion.publisher-callback.token:}") String callbackToken) {
     this.jdbc = jdbc;
     this.s3 = s3;
     this.catalog = catalog;
     this.assets = assets;
+    this.subjects = subjects;
     this.links = links;
     this.callbackToken = callbackToken == null ? "" : callbackToken;
   }
 
-  public record Request(UUID submissionId, String title, String objectKey, String bucket, String contentType, String sha256, UUID ingestionJobId) {}
+  public record Request(UUID submissionId, String title, String objectKey, String bucket, String contentType, String sha256,
+      UUID ingestionJobId, String authorName, String category) {}
 
   @PostMapping("/process")
   public Map<String, Object> process(
@@ -73,13 +78,18 @@ public class PublisherAssetIngestionController {
       if (!suppliedHash.equals(sha256(temp))) {
         throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "staged object hash mismatch");
       }
-    var result = catalog.apply(new CanonicalCatalogPort.CanonicalCatalogCommand(
-        operation, sha256(operation + "\u0000" + suppliedHash + "\u0000" + request.title()), 0L,
-        "ADMIN_UPLOAD", "PUBLISHER_SUBMISSION", request.submissionId().toString(), request.title(), null,
-        "Publisher upload", Map.of("objectKey", request.objectKey(), "bucket", request.bucket() == null ? "" : request.bucket()), null, null, null, null));
-    var bookId = UUID.fromString(String.valueOf(result.get("bookId")));
-    var editionId = UUID.fromString(String.valueOf(result.get("editionId")));
+      String fingerprint = operation + "\u0000" + suppliedHash + "\u0000" + request.title();
+      if (request.authorName() != null) fingerprint += "\u0000" + request.authorName();
+      var result = catalog.apply(new CanonicalCatalogPort.CanonicalCatalogCommand(
+          operation, sha256(fingerprint), 0L,
+          "ADMIN_UPLOAD", "PUBLISHER_SUBMISSION", request.submissionId().toString(), request.title(), null,
+          "Publisher upload", Map.of("objectKey", request.objectKey(), "bucket", request.bucket() == null ? "" : request.bucket()), null, null, request.authorName(), null));
+      var bookId = UUID.fromString(String.valueOf(result.get("bookId")));
+      var editionId = UUID.fromString(String.valueOf(result.get("editionId")));
       assets.uploadSource(bookId, editionId, sourceId, temp, Path.of(request.objectKey()).getFileName().toString(), type);
+      if (request.category() != null && !request.category().isBlank()) {
+        subjects.assign(bookId, "PUBLISHER", request.category(), "ADMIN_UPLOAD", null, null, "SOURCE");
+      }
       links.link(request.submissionId(), bookId, request.ingestionJobId(), "ADMIN_UPLOAD", request.submissionId().toString());
       return Map.of("submissionId", request.submissionId(), "catalogBookId", bookId, "status", "PROCESSING");
     } catch (ResponseStatusException e) {

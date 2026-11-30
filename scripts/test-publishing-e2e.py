@@ -94,7 +94,7 @@ with tempfile.TemporaryDirectory() as directory:
     call(publisher,path,'OPTIONS',headers={'Origin':'http://publisher.test','Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'authorization,content-type'})
     call(publisher,path,bearer=admin,expected=403)
     call(publisher,path,'POST',{'title':'Editorial identity cannot author'},admin,expected=403)
-    draft=call(publisher,path,'POST',{'title':'Publisher E2E '+uuid.uuid4().hex},owner); submission=draft['id']; item=path+'/'+submission
+    draft=call(publisher,path,'POST',{'title':'Publisher E2E '+uuid.uuid4().hex,'authorName':'Publisher Fixture Author','category':'Publisher Fixture Category'},owner); submission=draft['id']; item=path+'/'+submission
     call(publisher,item,bearer=other,expected=404)
     call(publisher,item+'/submit','POST',bearer=owner,expected=409)
     source=io.BytesIO()
@@ -121,12 +121,21 @@ with tempfile.TemporaryDirectory() as directory:
     assets=call(catalog,f'/api/admin/books/{book}/assets',bearer=admin)
     assert len([asset for asset in assets if asset['role']=='SOURCE'])==1
     assert not any(asset['role']=='PUBLIC' for asset in assets), 'unreviewed upload was exposed'
+    review_books=call(catalog,'/api/admin/books/review',bearer=admin)['items']
+    assert any(row['id']==book and row['publisherSubmission'] for row in review_books)
+    call(catalog,f'/api/admin/books/{book}/approve','POST',bearer=admin,expected=409)
     call(publisher,item+'/review','POST',{'status':'APPROVED'},owner,expected=403)
     call(publisher,item+'/review','POST',{'status':'APPROVED'},admin)
     assert call(publisher,item,bearer=owner)['status']=='PUBLISHED'
     assert not any(row['submission_id']==submission for row in call(publisher,queue_path,bearer=admin))
     assets=call(catalog,f'/api/admin/books/{book}/assets',bearer=admin)
     public_asset=next(asset for asset in assets if asset['role']=='PUBLIC')
+    assert any(asset['id']==public_asset['id'] and asset['type']=='EPUB'
+               for asset in call(catalog,f'/api/v1/books/{book}/reader-assets'))
+    assert call(catalog,f"/api/v1/books/{book}/reader-assets/{public_asset['id']}/content",bearer=admin)==binary
+    details=call(catalog,f'/api/v1/books/{book}')
+    assert 'Publisher Fixture Author' in details['authors']
+    assert any(category['name']=='Publisher Fixture Category' for category in details['categories'])
     link=call(catalog,f"/api/books/{book}/assets/{public_asset['id']}/download-url")
     downloaded=call('',link['url'])
     assert hashlib.sha256(downloaded).hexdigest()==digest, 'public bytes differ from the submitted book'

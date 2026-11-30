@@ -37,6 +37,8 @@ export function PublishBookForm({
 }) {
   const queryClient = useQueryClient();
   const [title, setTitle] = useState("");
+  const [authorName, setAuthorName] = useState("");
+  const [category, setCategory] = useState("");
   const [selected, setSelected] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState("");
@@ -64,6 +66,8 @@ export function PublishBookForm({
       setSelected(book.id);
       setRights(false);
       setTitle("");
+      setAuthorName("");
+      setCategory("");
       setFile(null);
       setNotice("Rascunho salvo. Agora anexe o arquivo do livro.");
       refresh();
@@ -120,7 +124,7 @@ export function PublishBookForm({
         onSubmit={(event) => {
           event.preventDefault();
           clear();
-          create.mutate(title);
+          create.mutate({ title, authorName, category });
         }}
       >
         <label htmlFor="publication-title">Título do livro</label>
@@ -131,6 +135,22 @@ export function PublishBookForm({
           required
           disabled={busy}
           onChange={(event) => setTitle(event.target.value)}
+        />
+        <label htmlFor="publication-author">Autor (opcional)</label>
+        <input
+          id="publication-author"
+          value={authorName}
+          maxLength={200}
+          disabled={busy}
+          onChange={(event) => setAuthorName(event.target.value)}
+        />
+        <label htmlFor="publication-category">Categoria (opcional)</label>
+        <input
+          id="publication-category"
+          value={category}
+          maxLength={120}
+          disabled={busy}
+          onChange={(event) => setCategory(event.target.value)}
         />
         <Button type="submit" disabled={busy || !title.trim()}>
           {create.isPending ? "Salvando…" : "Salvar rascunho"}

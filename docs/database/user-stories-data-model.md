@@ -325,3 +325,9 @@ Cada migration deve trazer constraints/checks, índices que acompanhem a consult
 - [Eventos e agregados comportamentais](behavior-service.md)
 - [ADR de publicação Readium](../adr/ADR-011-readium-reader-ready-publication.md)
 - [Projeto de storage](../storage/data-model.md)
+
+
+`publisher.submission.author_name` e `publisher.submission.category` são
+campos opcionais do rascunho (migração V9). No envio, a ingestão projeta o
+crédito de autor na edição e atribui a categoria em `catalog.book_subject`
+com esquema `PUBLISHER` e proveniência `ADMIN_UPLOAD`.
