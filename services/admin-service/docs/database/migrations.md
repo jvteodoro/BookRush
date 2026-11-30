@@ -151,3 +151,14 @@ individuais.
 versão registrada em `reporting.projection_health`. O limite comporta os
 identificadores das definições das projeções; se uma origem estiver ausente,
 o erro fica registrado sem interromper a atualização das demais projeções.
+
+## V10: identidades diárias deduplicadas
+
+`V10__reporting_daily_identities.sql` cria `reporting.daily_identities`, com uma linha por dia
+e população. `active_identities`, `newly_active_identities`, `weekly_active_identities` e `monthly_active_identities`
+contam pares distintos `(identity_issuer, identity_subject)` no dia e nas janelas de 7 e 30 dias
+entre plataformas, então uma pessoa ativa na web e no mobile conta uma vez. Não some as
+plataformas de `reporting.reader_day` para obter esse número: isso conta duas vezes. O
+projetor `daily_identities` atualiza a tabela no mesmo ciclo das demais projeções e registra a
+saúde em `reporting.projection_health`. O Grafana lê essa tabela em vez de `behavior.events`.
+
