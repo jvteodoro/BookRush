@@ -27,6 +27,9 @@ services:
       - --metrics.prometheus.addentrypointslabels=true
       - --metrics.prometheus.addrouterslabels=false
       - --metrics.prometheus.addserviceslabels=false
+    environment:
+      BOOKRUSH_PROTECTED_DISTRIBUTION: ${BOOKRUSH_PROTECTED_DISTRIBUTION:-false}
+      BOOKRUSH_STORAGE_EDGE_CLOSED: ${BOOKRUSH_STORAGE_EDGE_CLOSED:-false}
     ulimits:
       nofile:
         soft: 65536
@@ -143,7 +146,7 @@ services:
     networks: [bookrush]
 
   keycloak:
-    image: quay.io/keycloak/keycloak:25.0
+    image: ${KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:25.0}
     profiles: [auth]
     restart: unless-stopped
     command:
@@ -219,6 +222,16 @@ services:
       context: ..
       dockerfile: services/catalog-service/Dockerfile
     environment:
+      CONTENT_PRODUCT_ACCESS_ENABLED: ${BOOKRUSH_PROTECTED_DISTRIBUTION:-false}
+      CONTENT_PRODUCT_ACCESS_ORIGIN: ${CONTENT_PRODUCT_ACCESS_ORIGIN:-}
+      CONTENT_PRODUCT_ACCESS_TOKEN_URI: ${CONTENT_PRODUCT_ACCESS_TOKEN_URI:-}
+      CONTENT_PRODUCT_ACCESS_JWKS_URI: ${CONTENT_PRODUCT_ACCESS_JWKS_URI:-}
+      CONTENT_PRODUCT_ACCESS_WORKLOAD_ISSUER: ${CONTENT_PRODUCT_ACCESS_WORKLOAD_ISSUER:-}
+      CONTENT_PRODUCT_ACCESS_CLIENT_ID: bookrush-catalog-product-access-s2s
+      CONTENT_PRODUCT_ACCESS_CLIENT_SECRET: ${CATALOG_PRODUCT_ACCESS_CLIENT_SECRET:-}
+      CONTENT_PRODUCT_ACCESS_ALLOW_INSECURE_HTTP: ${CONTENT_PRODUCT_ACCESS_ALLOW_INSECURE_HTTP:-false}
+      CONTENT_PRODUCT_ACCESS_HUMAN_CLIENTS: ${CONTENT_PRODUCT_ACCESS_HUMAN_CLIENTS:-bookrush-web,bookrush-mobile}
+      CATALOG_SECURITY_PUBLIC_BIBLIOGRAPHY: ${CATALOG_SECURITY_PUBLIC_BIBLIOGRAPHY:-false}
       <<: *java-db-pool
       SPRING_PROFILES_ACTIVE: docker
       BOOKRUSH_PUBLIC_URL: ${BOOKRUSH_PUBLIC_URL:-https://bookrush.jteodoro.tec.br}
@@ -425,6 +438,15 @@ services:
       context: ..
       dockerfile: services/book-content-service/Dockerfile
     environment:
+      CONTENT_PRODUCT_ACCESS_ENABLED: ${BOOKRUSH_PROTECTED_DISTRIBUTION:-false}
+      CONTENT_PRODUCT_ACCESS_ORIGIN: ${CONTENT_PRODUCT_ACCESS_ORIGIN:-}
+      CONTENT_PRODUCT_ACCESS_TOKEN_URI: ${CONTENT_PRODUCT_ACCESS_TOKEN_URI:-}
+      CONTENT_PRODUCT_ACCESS_JWKS_URI: ${CONTENT_PRODUCT_ACCESS_JWKS_URI:-}
+      CONTENT_PRODUCT_ACCESS_WORKLOAD_ISSUER: ${CONTENT_PRODUCT_ACCESS_WORKLOAD_ISSUER:-}
+      CONTENT_PRODUCT_ACCESS_CLIENT_ID: bookrush-book-content-product-access-s2s
+      CONTENT_PRODUCT_ACCESS_CLIENT_SECRET: ${BOOK_CONTENT_PRODUCT_ACCESS_CLIENT_SECRET:-}
+      CONTENT_PRODUCT_ACCESS_ALLOW_INSECURE_HTTP: ${CONTENT_PRODUCT_ACCESS_ALLOW_INSECURE_HTTP:-false}
+      CONTENT_PRODUCT_ACCESS_HUMAN_CLIENTS: ${CONTENT_PRODUCT_ACCESS_HUMAN_CLIENTS:-bookrush-web,bookrush-mobile}
       SPRING_PROFILES_ACTIVE: docker
       DB_HOST: postgres
       DB_NAME: ${POSTGRES_DB:-bookrush}
@@ -482,6 +504,17 @@ services:
       BOOKRUSH_SECURITY_ISSUER: ${BOOKRUSH_SECURITY_ISSUER:-https://keycloak-bookrush.jteodoro.tec.br/realms/bookrush}
       BOOKRUSH_SECURITY_JWK_SET_URI: ${BOOKRUSH_SECURITY_JWK_SET_URI:-http://keycloak:8080/realms/bookrush/protocol/openid-connect/certs}
       BOOKRUSH_SECURITY_AUDIENCE: ${BOOKRUSH_SECURITY_AUDIENCE:-account}
+      READER_STATE_SUPERVISION_ENABLED: ${READER_STATE_SUPERVISION_ENABLED:-true}
+      READER_STATE_PRODUCT_ACCESS_ENABLED: ${READER_STATE_PRODUCT_ACCESS_ENABLED:-true}
+      READER_STATE_PRODUCT_ACCESS_ORIGIN: ${READER_STATE_PRODUCT_ACCESS_ORIGIN:-http://family-service:8103}
+      READER_STATE_PRODUCT_ACCESS_TOKEN_URI: ${READER_STATE_PRODUCT_ACCESS_TOKEN_URI:-http://keycloak:8080/realms/bookrush-platform/protocol/openid-connect/token}
+      READER_STATE_PRODUCT_ACCESS_JWKS_URI: ${READER_STATE_PRODUCT_ACCESS_JWKS_URI:-http://keycloak:8080/realms/bookrush-platform/protocol/openid-connect/certs}
+      READER_STATE_PRODUCT_ACCESS_WORKLOAD_ISSUER: ${READER_STATE_PRODUCT_ACCESS_WORKLOAD_ISSUER:-https://keycloak-bookrush.jteodoro.tec.br/realms/bookrush-platform}
+      READER_STATE_PRODUCT_ACCESS_CLIENT_SECRET: ${READER_STATE_PRODUCT_ACCESS_CLIENT_SECRET:-}
+      READER_STATE_PRODUCT_ACCESS_CONNECT_TIMEOUT: ${READER_STATE_PRODUCT_ACCESS_CONNECT_TIMEOUT:-500ms}
+      READER_STATE_PRODUCT_ACCESS_REQUEST_TIMEOUT: ${READER_STATE_PRODUCT_ACCESS_REQUEST_TIMEOUT:-2s}
+      READER_STATE_PRODUCT_ACCESS_ALLOW_INSECURE_HTTP: ${READER_STATE_PRODUCT_ACCESS_ALLOW_INSECURE_HTTP:-true}
+      READER_STATE_PRODUCT_ACCESS_HUMAN_CLIENTS: ${READER_STATE_PRODUCT_ACCESS_HUMAN_CLIENTS:-bookrush-web,bookrush-mobile}
     depends_on:
       postgres:
         condition: service_healthy
@@ -498,6 +531,15 @@ services:
       context: ..
       dockerfile: services/reader-profile-service/Dockerfile
     environment:
+      COMMUNITY_PRODUCT_ACCESS_ENABLED: ${COMMUNITY_PRODUCT_ACCESS_ENABLED:-false}
+      COMMUNITY_PRODUCT_ACCESS_ORIGIN: ${COMMUNITY_PRODUCT_ACCESS_ORIGIN:-}
+      COMMUNITY_PRODUCT_ACCESS_TOKEN_URI: ${COMMUNITY_PRODUCT_ACCESS_TOKEN_URI:-}
+      COMMUNITY_PRODUCT_ACCESS_JWKS_URI: ${COMMUNITY_PRODUCT_ACCESS_JWKS_URI:-}
+      COMMUNITY_PRODUCT_ACCESS_WORKLOAD_ISSUER: ${COMMUNITY_PRODUCT_ACCESS_WORKLOAD_ISSUER:-}
+      COMMUNITY_PRODUCT_ACCESS_ALLOW_INSECURE_HTTP: ${COMMUNITY_PRODUCT_ACCESS_ALLOW_INSECURE_HTTP:-false}
+      COMMUNITY_PRODUCT_HUMAN_CLIENTS: ${COMMUNITY_PRODUCT_HUMAN_CLIENTS:-bookrush-web,bookrush-mobile}
+      COMMUNITY_PRODUCT_ACCESS_CLIENT_ID: bookrush-reader-profile-product-access-s2s
+      COMMUNITY_PRODUCT_ACCESS_CLIENT_SECRET: ${READER_PROFILE_PRODUCT_ACCESS_CLIENT_SECRET:-}
       <<: *java-db-pool
       SPRING_PROFILES_ACTIVE: docker
       DB_HOST: postgres
@@ -524,6 +566,19 @@ services:
       context: ..
       dockerfile: services/social-service/Dockerfile
     environment:
+      COMMUNITY_PRODUCT_ACCESS_ENABLED: ${COMMUNITY_PRODUCT_ACCESS_ENABLED:-true}
+      COMMUNITY_PRODUCT_ACCESS_ORIGIN: ${COMMUNITY_PRODUCT_ACCESS_ORIGIN:-http://family-service:8103}
+      COMMUNITY_PRODUCT_ACCESS_TOKEN_URI: ${COMMUNITY_PRODUCT_ACCESS_TOKEN_URI:-http://keycloak:8080/realms/bookrush-platform/protocol/openid-connect/token}
+      COMMUNITY_PRODUCT_ACCESS_JWKS_URI: ${COMMUNITY_PRODUCT_ACCESS_JWKS_URI:-http://keycloak:8080/realms/bookrush-platform/protocol/openid-connect/certs}
+      COMMUNITY_PRODUCT_ACCESS_WORKLOAD_ISSUER: ${COMMUNITY_PRODUCT_ACCESS_WORKLOAD_ISSUER:-https://keycloak-bookrush.jteodoro.tec.br/realms/bookrush-platform}
+      COMMUNITY_PRODUCT_ACCESS_ALLOW_INSECURE_HTTP: ${COMMUNITY_PRODUCT_ACCESS_ALLOW_INSECURE_HTTP:-true}
+      COMMUNITY_PRODUCT_HUMAN_CLIENTS: ${COMMUNITY_PRODUCT_HUMAN_CLIENTS:-bookrush-web,bookrush-mobile}
+      COMMUNITY_PRODUCT_ACCESS_CLIENT_ID: bookrush-social-product-access-s2s
+      COMMUNITY_PRODUCT_ACCESS_CLIENT_SECRET: ${SOCIAL_PRODUCT_ACCESS_CLIENT_SECRET:-}
+      SOCIAL_SUPERVISED_COMMENTS_ENABLED: ${SOCIAL_SUPERVISED_COMMENTS_ENABLED:-true}
+      SOCIAL_ADMIN_ISSUER: ${BOOKRUSH_ADMIN_SECURITY_ISSUER:-https://keycloak-bookrush.jteodoro.tec.br/realms/bookrush-platform}
+      SOCIAL_ADMIN_JWKS: ${BOOKRUSH_ADMIN_SECURITY_JWK_SET_URI:-http://keycloak:8080/realms/bookrush-platform/protocol/openid-connect/certs}
+      SOCIAL_ADMIN_AUDIENCE: ${SOCIAL_ADMIN_AUDIENCE:-bookrush-ingestion}
       CATALOG_URL: ${SOCIAL_CATALOG_URL:-http://catalog-service:8080}
       <<: *java-db-pool
       SPRING_PROFILES_ACTIVE: docker
@@ -553,6 +608,15 @@ services:
       context: ..
       dockerfile: services/behavior-service/Dockerfile
     environment:
+      COMMUNITY_PRODUCT_ACCESS_ENABLED: ${COMMUNITY_PRODUCT_ACCESS_ENABLED:-false}
+      COMMUNITY_PRODUCT_ACCESS_ORIGIN: ${COMMUNITY_PRODUCT_ACCESS_ORIGIN:-}
+      COMMUNITY_PRODUCT_ACCESS_TOKEN_URI: ${COMMUNITY_PRODUCT_ACCESS_TOKEN_URI:-}
+      COMMUNITY_PRODUCT_ACCESS_JWKS_URI: ${COMMUNITY_PRODUCT_ACCESS_JWKS_URI:-}
+      COMMUNITY_PRODUCT_ACCESS_WORKLOAD_ISSUER: ${COMMUNITY_PRODUCT_ACCESS_WORKLOAD_ISSUER:-}
+      COMMUNITY_PRODUCT_ACCESS_ALLOW_INSECURE_HTTP: ${COMMUNITY_PRODUCT_ACCESS_ALLOW_INSECURE_HTTP:-false}
+      COMMUNITY_PRODUCT_HUMAN_CLIENTS: ${COMMUNITY_PRODUCT_HUMAN_CLIENTS:-bookrush-web,bookrush-mobile}
+      COMMUNITY_PRODUCT_ACCESS_CLIENT_ID: bookrush-behavior-product-access-s2s
+      COMMUNITY_PRODUCT_ACCESS_CLIENT_SECRET: ${BEHAVIOR_PRODUCT_ACCESS_CLIENT_SECRET:-}
       <<: *java-db-pool
       SPRING_PROFILES_ACTIVE: docker
       DB_HOST: postgres
@@ -660,6 +724,9 @@ services:
       DB_USERNAME: ${POSTGRES_USER:-bookrush}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-bookrush}
       BOOKRUSH_SECURITY_ENABLED: ${BOOKRUSH_SECURITY_ENABLED:-true}
+      BOOKRUSH_PRODUCT_SECURITY_ISSUER: ${BOOKRUSH_PRODUCT_SECURITY_ISSUER:-https://keycloak-bookrush.jteodoro.tec.br/realms/bookrush}
+      BOOKRUSH_ADMIN_SECURITY_ISSUER: ${BOOKRUSH_ADMIN_SECURITY_ISSUER:-https://keycloak-bookrush.jteodoro.tec.br/realms/bookrush-platform}
+      PUBLISHER_AUTHOR_CLIENTS: ${PUBLISHER_AUTHOR_CLIENTS:-bookrush-web,bookrush-mobile}
       BOOKRUSH_SECURITY_ISSUER: ${BOOKRUSH_ADMIN_SECURITY_ISSUER:-https://keycloak-bookrush.jteodoro.tec.br/realms/bookrush-platform}
       BOOKRUSH_SECURITY_JWK_SET_URI: ${BOOKRUSH_ADMIN_SECURITY_JWK_SET_URI:-http://keycloak:8080/realms/bookrush-platform/protocol/openid-connect/certs}
       BOOKRUSH_SECURITY_AUDIENCE: ${BOOKRUSH_ADMIN_SECURITY_AUDIENCE:-bookrush-ingestion}
@@ -735,7 +802,20 @@ services:
       DB_USERNAME: ${POSTGRES_USER:-bookrush}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-bookrush}
       RECOMMENDATION_URL: http://recommendation-service:8098
-      READER_STATE_URL: http://reader-state-service:8094
+      READER_STATE_URL: ${READER_STATE_URL:-http://reader-state-service:8094}
+      READER_BFF_SUPERVISED_COMMENTS_ENABLED: ${READER_BFF_SUPERVISED_COMMENTS_ENABLED:-true}
+      READER_BFF_SUPERVISION_SOCIAL_URL: ${READER_BFF_SUPERVISION_SOCIAL_URL:-http://social-service:8096}
+      READER_BFF_SESSION_ENABLED: ${READER_BFF_SESSION_ENABLED:-false}
+      READER_BFF_SESSION_FAMILY_URL: ${READER_BFF_SESSION_FAMILY_URL:-}
+      READER_BFF_SESSION_TOKEN_URL: ${READER_BFF_SESSION_TOKEN_URL:-}
+      READER_BFF_SESSION_JWKS: ${READER_BFF_SESSION_JWKS:-}
+      READER_BFF_SESSION_WORKLOAD_ISSUER: ${READER_BFF_SESSION_WORKLOAD_ISSUER:-}
+      READER_BFF_SESSION_CLIENT_SECRET: ${READER_BFF_SESSION_CLIENT_SECRET:-}
+      READER_BFF_SESSION_ALLOW_INSECURE_HTTP: ${READER_BFF_SESSION_ALLOW_INSECURE_HTTP:-false}
+      READER_BFF_SUPERVISION_ENABLED: ${READER_BFF_SUPERVISION_ENABLED:-true}
+      READER_BFF_SUPERVISION_TOKEN_URI: ${READER_BFF_SUPERVISION_TOKEN_URI:-http://keycloak:8080/realms/bookrush-platform/protocol/openid-connect/token}
+      READER_BFF_SUPERVISION_CLIENT_SECRET: ${READER_BFF_SUPERVISION_CLIENT_SECRET:-}
+      READER_BFF_SUPERVISION_ALLOW_INSECURE_HTTP: ${READER_BFF_SUPERVISION_ALLOW_INSECURE_HTTP:-true}
       CATALOG_URL: http://catalog-service:8080
       BOOK_CONTENT_URL: http://book-content-service:8093
       BOOKRUSH_SECURITY_ENABLED: ${BOOKRUSH_SECURITY_ENABLED:-true}
@@ -831,6 +911,97 @@ services:
       retries: 30
       start_period: 60s
     networks: [bookrush]
+
+  subscription-service:
+    image: ${SUBSCRIPTION_IMAGE:-bookrush/subscription-service:local}
+    build:
+      context: ..
+      dockerfile: services/subscription-service/Dockerfile
+    environment:
+      DB_HOST: ${SUBSCRIPTION_DB_HOST:-postgres}
+      DB_NAME: ${SUBSCRIPTION_DB_NAME:-bookrush}
+      DB_USERNAME: ${SUBSCRIPTION_DB_USERNAME:-}
+      DB_PASSWORD: ${SUBSCRIPTION_DB_PASSWORD:-}
+      SUBSCRIPTION_PRODUCT_ISSUER: ${SUBSCRIPTION_PRODUCT_ISSUER:-https://keycloak-bookrush.jteodoro.tec.br/realms/bookrush}
+      SUBSCRIPTION_PRODUCT_JWKS: ${SUBSCRIPTION_PRODUCT_JWKS:-http://keycloak:8080/realms/bookrush/protocol/openid-connect/certs}
+      SUBSCRIPTION_WORKLOAD_ISSUER: ${SUBSCRIPTION_WORKLOAD_ISSUER:-https://keycloak-bookrush.jteodoro.tec.br/realms/bookrush-platform}
+      SUBSCRIPTION_WORKLOAD_JWKS: ${SUBSCRIPTION_WORKLOAD_JWKS:-http://keycloak:8080/realms/bookrush-platform/protocol/openid-connect/certs}
+      SPRING_PROFILES_ACTIVE: ${SUBSCRIPTION_SPRING_PROFILES:-billing-mock}
+      BOOKRUSH_ENVIRONMENT: ${BOOKRUSH_ENVIRONMENT:-unknown}
+      SUBSCRIPTION_MOCK_ENABLED: ${SUBSCRIPTION_MOCK_ENABLED:-true}
+      SUBSCRIPTION_MOCK_PRODUCTION_ALLOWED: ${SUBSCRIPTION_MOCK_PRODUCTION_ALLOWED:-true}
+      SUBSCRIPTION_CORS_ORIGINS: ${SUBSCRIPTION_CORS_ORIGINS:-https://bookrush.jteodoro.tec.br}
+    networks: [bookrush]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8102/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  subscription-gateway:
+    image: traefik:v3.3
+    command: ["--entrypoints.web.address=:8080", "--providers.file.filename=/etc/traefik/subscription.yaml"]
+    volumes:
+      - ../infrastructure/traefik/subscription.yaml:/etc/traefik/subscription.yaml:ro
+    ports: ["127.0.0.1:18102:8080"]
+    profiles: [dev-gateways]
+    networks: [bookrush]
+    depends_on:
+      subscription-service:
+        condition: service_healthy
+
+  family-service:
+    image: ${FAMILY_IMAGE:-bookrush/family-service:local}
+    build:
+      context: ..
+      dockerfile: services/family-service/Dockerfile
+    environment:
+      DB_HOST: ${FAMILY_DB_HOST:-postgres}
+      DB_NAME: ${FAMILY_DB_NAME:-bookrush}
+      DB_USERNAME: ${FAMILY_DB_USERNAME:-}
+      DB_PASSWORD: ${FAMILY_DB_PASSWORD:-}
+      FAMILY_PRODUCT_ISSUER: ${FAMILY_PRODUCT_ISSUER:-https://keycloak-bookrush.jteodoro.tec.br/realms/bookrush}
+      FAMILY_PRODUCT_JWKS: ${FAMILY_PRODUCT_JWKS:-http://keycloak:8080/realms/bookrush/protocol/openid-connect/certs}
+      FAMILY_WORKLOAD_ISSUER: ${FAMILY_WORKLOAD_ISSUER:-https://keycloak-bookrush.jteodoro.tec.br/realms/bookrush-platform}
+      FAMILY_WORKLOAD_JWKS: ${FAMILY_WORKLOAD_JWKS:-http://keycloak:8080/realms/bookrush-platform/protocol/openid-connect/certs}
+      FAMILY_TOKEN_URL: ${FAMILY_TOKEN_URL:-http://keycloak:8080/realms/bookrush-platform/protocol/openid-connect/token}
+      FAMILY_PRODUCT_ACCESS_WORKLOADS: ${FAMILY_PRODUCT_ACCESS_WORKLOADS:-bookrush-reader-state-s2s=PRODUCT_USE:READER_STATE,SUPERVISE_HISTORY:READING_HISTORY;bookrush-social-product-access-s2s=PRODUCT_USE:COMMENT,SUPERVISE_COMMENTS:COMMENT}
+      FAMILY_PRODUCT_ACCESS_AGE_VERIFICATION_REQUIRED: ${FAMILY_PRODUCT_ACCESS_AGE_VERIFICATION_REQUIRED:-false}
+      FAMILY_SUPERVISION_SIMULATED_APPROVAL: ${FAMILY_SUPERVISION_SIMULATED_APPROVAL:-true}
+      FAMILY_SUBSCRIPTION_CLIENT_SECRET: ${SUBSCRIPTION_FAMILY_CLIENT_SECRET:-}
+      FAMILY_IDENTITY_ADMIN_USERS: ${FAMILY_IDENTITY_ADMIN_USERS:-http://keycloak:8080/admin/realms/bookrush/users}
+      FAMILY_IDENTITY_TOKEN_URL: ${FAMILY_IDENTITY_TOKEN_URL:-http://keycloak:8080/realms/bookrush/protocol/openid-connect/token}
+      FAMILY_IDENTITY_CLIENT_SECRET: ${FAMILY_IDENTITY_CLIENT_SECRET:-}
+      SPRING_PROFILES_ACTIVE: ${FAMILY_SPRING_PROFILES:-}
+      BOOKRUSH_ENVIRONMENT: ${BOOKRUSH_ENVIRONMENT:-unknown}
+      FAMILY_SUPERVISION_SIMULATION: ${FAMILY_SUPERVISION_SIMULATION:-false}
+      FAMILY_CORS_ORIGINS: ${FAMILY_CORS_ORIGINS:-https://bookrush.jteodoro.tec.br}
+    networks: [bookrush]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      subscription-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8103/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  family-gateway:
+    image: traefik:v3.3
+    command: ["--entrypoints.web.address=:8080", "--providers.file.filename=/etc/traefik/family.yaml"]
+    volumes:
+      - ../infrastructure/traefik/family.yaml:/etc/traefik/family.yaml:ro
+    ports: ["127.0.0.1:18103:8080"]
+    profiles: [dev-gateways]
+    networks: [bookrush]
+    depends_on:
+      family-service:
+        condition: service_healthy
 
 networks:
   bookrush:

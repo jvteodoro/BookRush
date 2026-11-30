@@ -22,13 +22,13 @@ trap cleanup EXIT
 if docker inspect "$HOSTNAME" >/dev/null 2>&1; then
   work_dir="$(mktemp -d "$repo_dir/.bookrush-user-management.XXXXXX")"
   docker run --rm --user "$(id -u):$(id -g)" --volumes-from "$HOSTNAME" \
-    -w "$repo_dir" -e KEYCLOAK_ADMIN_CLIENT_SECRET="$client_secret" \
+    -w "$repo_dir" -e SUBSCRIPTION_FAMILY_CLIENT_SECRET=disposable-family -e SUBSCRIPTION_BILLING_CLIENT_SECRET=disposable-billing -e READER_BFF_SUPERVISION_CLIENT_SECRET=disposable-reader-bff -e READER_STATE_PRODUCT_ACCESS_CLIENT_SECRET=disposable-reader-state -e SOCIAL_PRODUCT_ACCESS_CLIENT_SECRET=disposable-social -e KEYCLOAK_ADMIN_CLIENT_SECRET="$client_secret" \
     python:3.12-slim python3 infrastructure/keycloak/render-config.py \
     infrastructure/keycloak "$work_dir/rendered"
 else
   work_dir="$(mktemp -d "${TMPDIR:-/tmp}/bookrush-user-management.XXXXXX")"
   docker run --rm --user "$(id -u):$(id -g)" \
-    -e KEYCLOAK_ADMIN_CLIENT_SECRET="$client_secret" \
+    -e SUBSCRIPTION_FAMILY_CLIENT_SECRET=disposable-family -e SUBSCRIPTION_BILLING_CLIENT_SECRET=disposable-billing -e READER_BFF_SUPERVISION_CLIENT_SECRET=disposable-reader-bff -e READER_STATE_PRODUCT_ACCESS_CLIENT_SECRET=disposable-reader-state -e SOCIAL_PRODUCT_ACCESS_CLIENT_SECRET=disposable-social -e KEYCLOAK_ADMIN_CLIENT_SECRET="$client_secret" \
     -v "$repo_dir:/repo:ro" -v "$work_dir:/out" \
     python:3.12-slim python3 /repo/infrastructure/keycloak/render-config.py \
     /repo/infrastructure/keycloak /out/rendered
@@ -40,7 +40,14 @@ docker create --name "$name" \
   -e KEYCLOAK_ADMIN_PASSWORD="$admin_password" \
   --entrypoint /bin/sh quay.io/keycloak/keycloak:25.0 \
   -c 'mkdir -p /opt/keycloak/data/import && cp /tmp/bookrush-realm.json /opt/keycloak/data/import/ && exec /opt/keycloak/bin/kc.sh start-dev --http-port=8080 --import-realm' >/dev/null
-docker cp "$work_dir/rendered/bookrush-realm.json" "$name:/tmp/bookrush-realm.json"
+python3 - "$work_dir/rendered/bookrush-realm.json" "$work_dir/keycloak-import-realm.json" <<'PY'
+import json, sys
+realm = json.load(open(sys.argv[1], encoding="utf-8"))
+# keycloak-config-cli applies userProfile after boot; Keycloak's --import-realm rejects it.
+realm.pop("userProfile", None)
+json.dump(realm, open(sys.argv[2], "w", encoding="utf-8"))
+PY
+docker cp "$work_dir/keycloak-import-realm.json" "$name:/tmp/bookrush-realm.json"
 docker start "$name" >/dev/null
 probe="$(docker run -d --network "container:$name" --entrypoint /bin/sh curlimages/curl:8.10.1 -c 'sleep 240')"
 for _ in $(seq 1 120); do

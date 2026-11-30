@@ -15,6 +15,38 @@ para um hook/serviço quando eles não forem específicos da apresentação. Use
 `authClient.fetch` para APIs protegidas e mantenha o tratamento de loading,
 `401`, `403`, `404` e erro de rede explícito na interface.
 
+## Gestão da família Premium
+
+A tela de família fica no web (`frontend/src/family/FamilyScreen.tsx`, aberta
+pelo item **Família** da sidebar) e no mobile (`mobile/src/FamilyScreen.tsx`,
+aberta pelo botão **Família** do cabeçalho). As regras de API e de resposta
+estão em `packages/session/family.ts` e são compartilhadas pelos dois clientes:
+
+- `GET /api/v1/family/me` (404 = conta sem família; o botão "Criar família" chama
+  `POST /api/v1/family`);
+- `GET /api/v1/family/{id}/invitations` e `POST` com `recipientCode` e
+  `Idempotency-Key` para convidar;
+- `DELETE /api/v1/family/{id}/invitations/{invitationId}` para cancelar;
+- `DELETE /api/v1/family/{id}/members/{memberId}?expectedVersion=` para remover,
+  usando a versão do membro retornada por `family/me`.
+
+Sem assinatura Premium Família, a mesma tela mostra o plano e o botão **Assinar**,
+que chama `POST /api/v1/subscription/checkout` com `planId=premium-family` e uma
+`Idempotency-Key`. Com a assinatura confirmada, a família é criada automaticamente.
+Quando a assinatura está ativa, a tela mostra o estado e o botão **Cancelar
+assinatura** (`POST /api/v1/subscription/cancel`, 202), que mantém os benefícios até
+`effectiveUntil`. Os textos e chamadas ficam em `packages/session/subscription.ts`.
+
+A tela aparece como aba **Família** no shell visível do leitor (`AppShell`), renderizada
+pelo `LiveReader`. A sidebar legada escondida não é usada para essa navegação.
+
+O convidado (sem família e com acesso ao produto) gera o próprio código e aceita ou recusa convites na mesma aba, usando as funções de `packages/session` que a tela restrita também usa. Um membro vê o estado do vínculo, sem os controles de titular. A escolha da visão (carregando, membro, titular, convidado ou titular sem família) é feita por `familyView` em `packages/session/family.ts`, usada pelos dois clientes. No mobile, `mobile/tests/family-screen.test.mjs` renderiza `MobileFamily` com `react-test-renderer` em cada estado, usando um loader Node que transpila as fontes TypeScript e um stub de `react-native` (`mobile/tests/component/`). A validação em emulador ainda não foi feita. No web, `FamilyScreen` carrega o estado e `FamilyPanels` renderiza cada visão a partir das props; `frontend/tests/family-panels.test.mjs` renderiza os estados reais com `react-dom/server`. A tela restrita usa as mesmas funções de convite.
+
+O código de convite é o da própria pessoa, obtido pela seção "Convites
+familiares" da tela restrita (`invite-address`). A validação de formato usa
+`isRecipientCode`; erros de API viram mensagens de `familyMessage`, nunca o corpo
+bruto da resposta. Os testes ficam em `frontend/tests/family-management.test.mjs`.
+
 ## Testes e qualidade
 
 Na pasta `frontend`, execute:
