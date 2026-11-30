@@ -564,23 +564,28 @@ ON CONFLICT (operation_key) DO UPDATE SET state='PLANNED', last_error=NULL, next
 
   /** Streams the exact approved text version to an authenticated content-service caller. */
   public InputStream downloadVersion(UUID book, UUID versionId) {
-    ObjectStorage.Location location = tx.execute(s -> {
-      BookAssetVersion version = em.find(BookAssetVersion.class, versionId);
-      if (version == null) throw missing();
-      BookAsset asset = asset(book, version.getBookAssetId());
-      if (asset.getStatus() == BookAssetStatus.DELETED
-          || version.getStatus() != BookAssetVersionStatus.AVAILABLE) throw missing();
-      ObjectStorage.Location candidate = location(version);
-      if (storage.head(candidate).isEmpty())
-        throw new ResponseStatusException(HttpStatus.CONFLICT, "Object missing; reconciliation required");
-      return candidate;
-    });
+    ObjectStorage.Location location =
+        tx.execute(status -> readableLocation(book, em.find(BookAssetVersion.class, versionId)));
     return storage.download(location);
+  }
+
+  private ObjectStorage.Location readableLocation(UUID book, BookAssetVersion version) {
+    if (version == null) throw missing();
+    BookAsset asset = asset(book, version.getBookAssetId());
+    if (asset.getStatus() == BookAssetStatus.DELETED
+        || version.getStatus() != BookAssetVersionStatus.AVAILABLE) throw missing();
+    var candidate = location(version);
+    if (storage.head(candidate).isEmpty())
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT, "Object missing; reconciliation required");
+    return candidate;
   }
 
   /** Streams the latest available version for an internal reader projection. */
   public InputStream downloadLatest(UUID book, UUID assetId) {
-    return downloadVersion(book, latest(assetId).getId());
+    ObjectStorage.Location location =
+        tx.execute(status -> readableLocation(book, latest(assetId)));
+    return storage.download(location);
   }
 
   public String contentType(UUID book, UUID assetId) {
