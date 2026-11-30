@@ -758,14 +758,20 @@ export const services = {
       const { data } = await publisherHttp.get<PublisherReview[]>("/review");
       return data;
     } catch (error) {
-      throw problem(error, "Não foi possível carregar as submissões de autores.");
+      throw problem(
+        error,
+        "Não foi possível carregar as submissões de autores.",
+      );
     }
   },
   async approvePublisherSubmission(submissionId: string): Promise<void> {
     try {
-      await publisherHttp.post(`/submissions/${encodeURIComponent(submissionId)}/review`, {
-        status: "APPROVED",
-      });
+      await publisherHttp.post(
+        `/submissions/${encodeURIComponent(submissionId)}/review`,
+        {
+          status: "APPROVED",
+        },
+      );
     } catch (error) {
       throw problem(error, "Não foi possível aprovar a submissão.");
     }

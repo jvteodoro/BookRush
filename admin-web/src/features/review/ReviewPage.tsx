@@ -116,11 +116,13 @@ export function ReviewPage() {
             decisão fica registrada e uma aprovação pode ser revogada.
           </p>
         </div>
-        {tab !== "publisher" && <span className="sessionbadge">
-          {tab === "queue"
-            ? `${books.data?.totalItems ?? 0} aguardando`
-            : `${history.data?.totalItems ?? 0} decisões`}
-        </span>}
+        {tab !== "publisher" && (
+          <span className="sessionbadge">
+            {tab === "queue"
+              ? `${books.data?.totalItems ?? 0} aguardando`
+              : `${history.data?.totalItems ?? 0} decisões`}
+          </span>
+        )}
       </PageHeader>
       <Tabs
         className="review-tabs"
@@ -226,24 +228,26 @@ export function ReviewPage() {
           revoke={revoke}
         />
       )}
-      {tab !== "publisher" && <Toolbar className="">
-        <Button
-          variant="ghost"
-          disabled={page === 0}
-          onClick={() => setPage((current) => current - 1)}
-        >
-          Página anterior
-        </Button>
-        <Button
-          variant="ghost"
-          disabled={
-            (tab === "queue" ? books.data?.last : history.data?.last) ?? true
-          }
-          onClick={() => setPage((current) => current + 1)}
-        >
-          Próxima página
-        </Button>
-      </Toolbar>}
+      {tab !== "publisher" && (
+        <Toolbar className="">
+          <Button
+            variant="ghost"
+            disabled={page === 0}
+            onClick={() => setPage((current) => current - 1)}
+          >
+            Página anterior
+          </Button>
+          <Button
+            variant="ghost"
+            disabled={
+              (tab === "queue" ? books.data?.last : history.data?.last) ?? true
+            }
+            onClick={() => setPage((current) => current + 1)}
+          >
+            Próxima página
+          </Button>
+        </Toolbar>
+      )}
       {previewAsset && (
         <AssetPreview
           preview={previewAsset}
@@ -275,13 +279,18 @@ function PublisherReviewQueue() {
   if (submissions.error) {
     return <Notice role="alert">{submissions.error.message}</Notice>;
   }
-  if (!submissions.data?.length) return <p>Nenhuma submissão aguardando revisão.</p>;
+  if (!submissions.data?.length)
+    return <p>Nenhuma submissão aguardando revisão.</p>;
 
   return (
     <>
       {approval.error && <Notice role="alert">{approval.error.message}</Notice>}
       {submissions.data.map((submission) => (
-        <Surface as="article" className="review-book" key={submission.submission_id}>
+        <Surface
+          as="article"
+          className="review-book"
+          key={submission.submission_id}
+        >
           <h2>{submission.title}</h2>
           <p>{formatDate(submission.created_at)}</p>
           {submission.catalog_linked ? (
