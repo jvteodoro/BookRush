@@ -48,12 +48,9 @@ public class BookRatingsController {
 
   private void requireBook(UUID bookId, Principal principal) {
     try {
-      // Protected catalogue metadata revalidates the same product bearer.
-      catalog.get().uri("/api/v1/books/{id}", bookId).headers(headers -> {
-        if (productAccess != null && principal instanceof org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken jwt) {
-          headers.setBearerAuth(jwt.getToken().getTokenValue());
-        }
-      }).retrieve().toBodilessEntity();
+      // Book metadata is public. The reader's product token is not valid for the catalogue
+      // while its product access is off, and a present but invalid bearer makes it answer 401.
+      catalog.get().uri("/api/v1/books/{id}", bookId).retrieve().toBodilessEntity();
     } catch (RestClientResponseException error) {
       if (error.getStatusCode().value() == 404) {
         throw new ResponseStatusException(HttpStatus.NOT_FOUND, "book not found");
