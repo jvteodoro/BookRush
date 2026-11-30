@@ -230,11 +230,18 @@ public class PublisherController {
   public Object review(Principal principal) {
     identities.operator(principal);
     return db.queryForList("""
-        SELECT r.id,r.submission_id,s.title,r.status,r.reviewer_subject_key,r.reason_code,r.notes,r.created_at
-        FROM publisher.publication_review r JOIN publisher.submission s ON s.id=r.submission_id
-        WHERE r.status='PENDING' AND NOT EXISTS (
-          SELECT 1 FROM publisher.publication_review decided WHERE decided.submission_id=r.submission_id
-          AND decided.status<>'PENDING' AND decided.created_at>=r.created_at) ORDER BY r.created_at
+        SELECT coalesce(r.id,s.id) AS id,s.id AS submission_id,s.title,'PENDING' AS status,
+               r.reviewer_subject_key,r.reason_code,r.notes,coalesce(r.created_at,s.updated_at) AS created_at,
+               s.catalog_book_id, (s.linked_at IS NOT NULL AND s.catalog_book_id IS NOT NULL) AS catalog_linked
+        FROM publisher.submission s
+        LEFT JOIN LATERAL (
+          SELECT id,reviewer_subject_key,reason_code,notes,created_at
+          FROM publisher.publication_review
+          WHERE submission_id=s.id AND status='PENDING'
+          ORDER BY created_at DESC,id DESC LIMIT 1
+        ) r ON true
+        WHERE s.status='PROCESSING'
+        ORDER BY coalesce(r.created_at,s.updated_at),s.id
         """);
   }
 

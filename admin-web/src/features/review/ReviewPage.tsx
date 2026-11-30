@@ -55,7 +55,7 @@ function formatDate(value?: string) {
 
 export function ReviewPage() {
   const qc = useQueryClient();
-  const [tab, setTab] = useState<"queue" | "history">("queue");
+  const [tab, setTab] = useState<"queue" | "publisher" | "history">("queue");
   const [page, setPage] = useState(0);
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
@@ -116,11 +116,11 @@ export function ReviewPage() {
             decisão fica registrada e uma aprovação pode ser revogada.
           </p>
         </div>
-        <span className="sessionbadge">
+        {tab !== "publisher" && <span className="sessionbadge">
           {tab === "queue"
             ? `${books.data?.totalItems ?? 0} aguardando`
             : `${history.data?.totalItems ?? 0} decisões`}
-        </span>
+        </span>}
       </PageHeader>
       <Tabs
         className="review-tabs"
@@ -139,6 +139,13 @@ export function ReviewPage() {
         </Button>
         <Button
           variant="ghost"
+          className={tab === "publisher" ? "active" : ""}
+          onClick={() => setTab("publisher")}
+        >
+          Submissões de autores
+        </Button>
+        <Button
+          variant="ghost"
           className={tab === "history" ? "active" : ""}
           onClick={() => {
             setTab("history");
@@ -153,7 +160,9 @@ export function ReviewPage() {
           {error instanceof Error ? error.message : "A operação foi rejeitada."}
         </Notice>
       )}
-      {tab === "queue" ? (
+      {tab === "publisher" ? (
+        <PublisherReviewQueue />
+      ) : tab === "queue" ? (
         <>
           <div className="review-controls" aria-label="Controles da fila">
             <SearchField
@@ -217,7 +226,7 @@ export function ReviewPage() {
           revoke={revoke}
         />
       )}
-      <Toolbar className="">
+      {tab !== "publisher" && <Toolbar className="">
         <Button
           variant="ghost"
           disabled={page === 0}
@@ -234,7 +243,7 @@ export function ReviewPage() {
         >
           Próxima página
         </Button>
-      </Toolbar>
+      </Toolbar>}
       {previewAsset && (
         <AssetPreview
           preview={previewAsset}
@@ -242,6 +251,53 @@ export function ReviewPage() {
         />
       )}
     </section>
+  );
+}
+
+function PublisherReviewQueue() {
+  const queryClient = useQueryClient();
+  const submissions = useQuery({
+    queryKey: ["publisher-reviews"],
+    queryFn: services.listPublisherReviews,
+  });
+  const approval = useMutation({
+    mutationFn: services.approvePublisherSubmission,
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["publisher-reviews"] }),
+        queryClient.invalidateQueries({ queryKey: ["review-books"] }),
+        queryClient.invalidateQueries({ queryKey: ["approval-history"] }),
+      ]);
+    },
+  });
+
+  if (submissions.isLoading) return <p>Buscando submissões de autores…</p>;
+  if (submissions.error) {
+    return <Notice role="alert">{submissions.error.message}</Notice>;
+  }
+  if (!submissions.data?.length) return <p>Nenhuma submissão aguardando revisão.</p>;
+
+  return (
+    <>
+      {approval.error && <Notice role="alert">{approval.error.message}</Notice>}
+      {submissions.data.map((submission) => (
+        <Surface as="article" className="review-book" key={submission.submission_id}>
+          <h2>{submission.title}</h2>
+          <p>{formatDate(submission.created_at)}</p>
+          {submission.catalog_linked ? (
+            <Button
+              variant="ghost"
+              disabled={approval.isPending}
+              onClick={() => approval.mutate(submission.submission_id)}
+            >
+              Aprovar submissão
+            </Button>
+          ) : (
+            <p>Aguardando vínculo com o catálogo.</p>
+          )}
+        </Surface>
+      ))}
+    </>
   );
 }
 
