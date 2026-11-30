@@ -538,7 +538,14 @@
       "options": {
         "displayMode": "gradient",
         "orientation": "horizontal",
-        "showUnfilled": true
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true
+        }
       }
     },
     {
@@ -709,7 +716,14 @@
       "options": {
         "displayMode": "gradient",
         "orientation": "horizontal",
-        "showUnfilled": true
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true
+        }
       }
     },
     {

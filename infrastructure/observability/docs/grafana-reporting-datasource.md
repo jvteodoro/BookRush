@@ -52,3 +52,9 @@ o valor fica vermelho. Livros e idiomas com menos de 5 leitores distintos são s
 - `operations/diagnostics.json` (uid `bookrush-operations-diagnostics`): JVM, GC, threads,
   p50/p99 por rota e custo do TSDB.
 
+
+## Screenshots
+
+`infrastructure/observability/docs/dashboards/screenshots/` guarda capturas dos dashboards de
+negócio e técnicos, renderizadas no Grafana 11.3 com dados de teste pela role somente leitura.
+Os painéis Prometheus aparecem sem dados nessas capturas, porque o ambiente de teste não tem Prometheus.
