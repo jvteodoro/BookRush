@@ -55,6 +55,7 @@ public class BehaviorController {
     if (batch.events()==null || batch.events().size()>100) return ResponseEntity.badRequest().body(Map.of("error","batch must contain between 1 and 100 events"));
     String subject = identitySubject(principal);
     if (subject == null || subject.isBlank()) return ResponseEntity.status(401).body(Map.of("error","authentication required"));
+    String issuer = identityIssuer(principal);
     if (productAccess != null && batch.events().stream().anyMatch(e -> e == null || e.issuer() != null || e.subject() != null
         || (e.payload() != null && (e.payload().has("issuer") || e.payload().has("subject")
             || e.payload().has("identityIssuer") || e.payload().has("identitySubject"))))) {
@@ -78,7 +79,7 @@ public class BehaviorController {
       if (e.eventType().length()>80 || e.eventKey().length()>200 || payload.length()>16_384 || e.occurredAt().isAfter(Instant.now().plusSeconds(300))) { jdbc.update("insert into behavior.rejects(id,event_key,reason,payload) values(?,?,?,?::jsonb)",UUID.randomUUID(),e.eventKey(),"INVALID_EVENT",payload); duplicate++; continue; }
       UUID eventId = UUID.randomUUID();
       int n=jdbc.update("INSERT INTO behavior.events(id,event_key,event_type,identity_issuer,identity_subject,book_id,payload,occurred_at) VALUES (?,?,?,?,?,?,?::jsonb,?) ON CONFLICT (event_key) DO NOTHING",
-        eventId,e.eventKey(),e.eventType(),null,subject,e.bookId(),payload,Timestamp.from(e.occurredAt()));
+        eventId,e.eventKey(),e.eventType(),issuer,subject,e.bookId(),payload,Timestamp.from(e.occurredAt()));
       if(n==1) {
         jdbc.update("INSERT INTO behavior.outbox(id,event_id,event_type,payload,occurred_at) VALUES (?,?,?,?::jsonb,?)",
           UUID.randomUUID(),eventId,e.eventType(),payload,Timestamp.from(e.occurredAt()));
@@ -89,6 +90,15 @@ public class BehaviorController {
   }
 
   /** Keep behavior projections keyed exactly like recommendation serving. */
+  /** Issuer of the caller's token, stored next to the subject so events can be deduplicated across platforms. */
+  private String identityIssuer(Principal principal) {
+    if (principal instanceof JwtAuthenticationToken authentication
+        && authentication.getToken().getIssuer() != null) {
+      return authentication.getToken().getIssuer().toString();
+    }
+    return null;
+  }
+
   private String identitySubject(Principal principal) {
     if (principal instanceof JwtAuthenticationToken authentication
         && authentication.getToken().getIssuer() != null

@@ -24,3 +24,5 @@ append-only; o job continua reconstruível e aceita correlação por
 
 Os agregados de `BOOK_OPEN` deduplicam somente eventos correlacionados pela
 mesma impressão/item; eventos orgânicos não são unidos por heurística temporal.
+
+A ingestão passa a gravar `identity_issuer` com o issuer do token JWT, ao lado de `identity_subject`. Eventos anteriores permanecem com `identity_issuer` nulo; não há backfill, porque o issuer não pode ser inferido do subject guardado.

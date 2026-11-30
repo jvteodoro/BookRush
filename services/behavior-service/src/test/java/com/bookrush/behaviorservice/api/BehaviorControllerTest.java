@@ -103,5 +103,6 @@ class BehaviorControllerTest {
         values.capture());
     assertEquals("TechnicalIdentity[issuer=https://issuer.example/realms/bookrush, subject=user-a]",
         values.getValue()[4]);
+    assertEquals("https://issuer.example/realms/bookrush", values.getValue()[3]);
   }
 }

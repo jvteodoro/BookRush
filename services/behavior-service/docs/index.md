@@ -92,7 +92,10 @@ The ingestion endpoint derives `identity_subject` from the authenticated
 principal and ignores identity fields supplied in the event body. For a
 validated product JWT, the stored key is the same opaque technical identity
 (`issuer` plus `sub`) used by recommendation-service; non-JWT principals keep
-their principal name for local and test adapters. Batches are limited to 100
+their principal name for local and test adapters. The token issuer is also
+stored in `identity_issuer`, so the reporting identity projection can
+deduplicate identities across platforms. Events ingested before this change
+keep a null `identity_issuer` and are not backfilled. Batches are limited to 100
 events and payloads to 16 KiB; retries remain idempotent through the unique
 `event_key` constraint. This prevents a browser from attributing an event to
 another user and keeps behavior signals joinable with personalized serving.
