@@ -724,3 +724,17 @@ arquivo, para testar a porta publicada sem enviar a URL ao proxy do agente.
 incluindo limpeza com erro, preservação de status e resumo final visível. Após
 restore físico, o diagnóstico consulta o container recriado e preserva o código
 do curl, em vez de tentar ler logs do ID já removido.
+
+## Subir a stack sem build
+
+`infrastructure/jenkins/up-compose-no-build.sh` sobe `infrastructure/compose.yaml` usando apenas
+imagens já construídas. Ele valida a interpolação, verifica se todas as imagens da stack existem
+localmente e falha com a lista das ausentes antes de subir qualquer container. Nunca executa build.
+
+```bash
+BOOKRUSH_ENV_FILE=/caminho/para/env infrastructure/jenkins/up-compose-no-build.sh --dry-run
+BOOKRUSH_ENV_FILE=/caminho/para/env infrastructure/jenkins/up-compose-no-build.sh [serviço ...]
+```
+
+Sem serviços, sobe a stack inteira. O arquivo de ambiente é obrigatório e não é lido pelo script
+além da interpolação do compose.
