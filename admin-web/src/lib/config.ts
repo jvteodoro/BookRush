@@ -33,5 +33,6 @@ export const config = {
       "https://grafana-bookrush.jteodoro.tec.br",
     ),
     operationsPath: "/d/bookrush-operations",
+    businessPath: "/d/bookrush-business-executive",
   },
 };

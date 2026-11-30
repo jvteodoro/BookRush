@@ -46,6 +46,9 @@ services:
       GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH: ${OBS_GRAFANA_OIDC_ROLE_ATTRIBUTE_PATH:-contains(groups[*], 'platform-admins') && 'Admin' || (contains(groups[*], 'platform-operators') || contains(groups[*], 'operators')) && 'Editor' || 'Viewer'}
       GF_SERVER_ROOT_URL: ${OBS_GRAFANA_ROOT_URL:-http://127.0.0.1:13000}
       GF_METRICS_ENABLED: "true"
+      OBS_GRAFANA_REPORTING_USER: ${OBS_GRAFANA_REPORTING_USER:?Set OBS_GRAFANA_REPORTING_USER in the protected environment}
+      OBS_GRAFANA_REPORTING_PASSWORD: ${OBS_GRAFANA_REPORTING_PASSWORD:?Set OBS_GRAFANA_REPORTING_PASSWORD in the protected environment}
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in the protected environment}
       GF_PATHS_PROVISIONING: /etc/bookrush-observability/grafana/provisioning
     ports:
       - "127.0.0.1:${OBS_GRAFANA_PORT:-13000}:3000"

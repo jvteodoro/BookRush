@@ -343,3 +343,8 @@ Reutilizar o event id com outros metadados retorna 409.
 `GET /api/admin/v1/reporting/release-events?days=30&limit=100` exige papel de
 analista ou operador e devolve até 500 eventos. Nunca armazena bearer, credencial
 ou console log. O digest é opcional para eventos de build sem imagem publicada.
+
+Nota: o contrato de `GET /reporting/executive-summary` continua o mesmo; o pico diário de
+usuários passa a vir de `reporting.daily_identities`, com o mesmo valor, para que o
+Grafana não precise ler `behavior.events`.
+

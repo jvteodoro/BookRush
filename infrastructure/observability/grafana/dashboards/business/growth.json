@@ -1,0 +1,906 @@
+{
+  "uid": "bookrush-business-growth",
+  "title": "BookRush · Negócio · Crescimento e leitura",
+  "description": "GR-01 a GR-10. Decide: quantas pessoas voltam, quanto leem e quais obras e idiomas sustentam o produto. Identidades deduplicadas entre plataformas; coortes imaturas e grupos com menos de 5 leitores não aparecem como zero.",
+  "tags": [
+    "business",
+    "growth"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5m",
+  "time": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "editable": false,
+  "templating": {
+    "list": [
+      {
+        "name": "population",
+        "label": "População",
+        "type": "custom",
+        "query": "UNCLASSIFIED",
+        "current": {
+          "text": "UNCLASSIFIED",
+          "value": "UNCLASSIFIED"
+        },
+        "options": [
+          {
+            "text": "UNCLASSIFIED",
+            "value": "UNCLASSIFIED",
+            "selected": true
+          }
+        ],
+        "description": "População de contas. Só UNCLASSIFIED hoje: contas de teste e internas não são separadas na projeção.",
+        "hide": 0
+      },
+      {
+        "name": "platform",
+        "label": "Plataforma",
+        "type": "custom",
+        "query": "web,mobile,UNKNOWN",
+        "includeAll": true,
+        "multi": true,
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "description": "Plataforma de origem. Séries por plataforma não são somadas entre plataformas.",
+        "hide": 0
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Confiabilidade dos dados",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Idade do dado mais antigo (min)",
+      "description": "Maior idade entre as projeções deste dashboard. Vermelho acima de 15 minutos.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT round(extract(epoch FROM now() - max(last_successful_refresh))/60) AS value FROM reporting.projection_health WHERE projection_name IN ('daily_identities','reader_day','reading_daily','reading_progress_daily','reading_habits_daily','retention_cohort','book_engagement_daily')"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "m",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 15
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 3,
+      "type": "table",
+      "title": "Status das projeções",
+      "description": "Estado e idade da última atualização de cada projeção usada aqui.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 1,
+        "w": 18,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT projection_name AS projeção, refresh_status AS estado, round(extract(epoch FROM now() - last_successful_refresh)/60) AS idade_min FROM reporting.projection_health WHERE projection_name IN ('daily_identities','reader_day','reading_daily','reading_progress_daily','reading_habits_daily','retention_cohort','book_engagement_daily') ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "row",
+      "title": "GR-01 Usuários únicos (deduplicados entre plataformas)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "DAU (último dia)",
+      "description": "Identidades distintas no dia, deduplicadas entre web e mobile.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT active_identities AS value FROM reporting.daily_identities WHERE population = '$population' ORDER BY day DESC LIMIT 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "WAU (7 dias)",
+      "description": "Identidades distintas nos 7 dias terminados no último dia.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 6,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT weekly_active_identities AS value FROM reporting.daily_identities WHERE population = '$population' ORDER BY day DESC LIMIT 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "MAU (30 dias)",
+      "description": "Identidades distintas nos 30 dias terminados no último dia.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 6,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT monthly_active_identities AS value FROM reporting.daily_identities WHERE population = '$population' ORDER BY day DESC LIMIT 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "DAU, WAU e MAU por dia (deduplicado)",
+      "description": "Identidades distintas entre plataformas. Não some as séries por plataforma para obter estes valores.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT day::timestamp AS time, active_identities AS \"DAU\", weekly_active_identities AS \"WAU\", monthly_active_identities AS \"MAU\" FROM reporting.daily_identities WHERE $__timeFilter(day) AND population = '$population' ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "DAU por plataforma",
+      "description": "Ativos por plataforma (reader_day). Cada linha é uma plataforma; não some as linhas.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 10,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT day::timestamp AS time, platform AS metric, active_users AS value FROM reporting.reader_day WHERE $__timeFilter(day) AND population = '$population' AND platform IN ($platform) ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 10,
+      "type": "row",
+      "title": "GR-02 Novos e recorrentes",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Novos e recorrentes por dia",
+      "description": "Novos: primeira atividade registrada no dia. Recorrentes: ativos menos novos (deduplicado).",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT day::timestamp AS time, newly_active_identities AS \"novos\", active_identities - newly_active_identities AS \"recorrentes\" FROM reporting.daily_identities WHERE $__timeFilter(day) AND population = '$population' ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 12,
+      "type": "row",
+      "title": "GR-03 Retenção por coorte (só coortes maduras)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 13,
+      "type": "table",
+      "title": "Retenção D1 / D7 / D30 por dia de coorte",
+      "description": "Percentual de identidades da coorte que voltaram no dia de referência. Coorte imatura aparece como 'imaturo', nunca como 0%.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT cohort_day AS coorte, max(cohort_users) AS usuarios, max(CASE WHEN offset_day = 1 THEN CASE WHEN mature THEN to_char(round(100.0 * retained_users / nullif(cohort_users,0), 1), 'FM990.0') || ' %' ELSE 'imaturo' END END) AS d1, max(CASE WHEN offset_day = 7 THEN CASE WHEN mature THEN to_char(round(100.0 * retained_users / nullif(cohort_users,0), 1), 'FM990.0') || ' %' ELSE 'imaturo' END END) AS d7, max(CASE WHEN offset_day = 30 THEN CASE WHEN mature THEN to_char(round(100.0 * retained_users / nullif(cohort_users,0), 1), 'FM990.0') || ' %' ELSE 'imaturo' END END) AS d30 FROM reporting.retention_cohort WHERE $__timeFilter(cohort_day) AND population = '$population' GROUP BY cohort_day ORDER BY 1 DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 14,
+      "type": "row",
+      "title": "GR-04 Engajamento de leitores",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Sessões e minutos por dia",
+      "description": "Sessões e minutos somados entre plataformas (aditivos).",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 37,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT day::timestamp AS time, sum(sessions) AS sessões, round(sum(active_seconds)/60.0) AS minutos FROM reporting.reader_day WHERE $__timeFilter(day) AND population = '$population' AND platform IN ($platform) GROUP BY day ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "Duração de sessão (P50 e P90)",
+      "description": "Duração de sessão de leitura em segundos, P50 e P90 do dia.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 37,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT day::timestamp AS time, p50_session_seconds AS \"P50\", p90_session_seconds AS \"P90\" FROM reporting.reading_daily WHERE $__timeFilter(day) ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 17,
+      "type": "row",
+      "title": "GR-05 e GR-06 Progresso e marcos",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 45,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 18,
+      "type": "timeseries",
+      "title": "Pares leitor-obra por marco (10%, 50%, 100%)",
+      "description": "Pares leitor e obra que alcançaram cada marco no dia.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 46,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT day::timestamp AS time, reader_book_pairs_10 AS \"10%\", reader_book_pairs_50 AS \"50%\", reader_book_pairs_100 AS \"100%\" FROM reporting.reading_progress_daily WHERE $__timeFilter(day) ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 19,
+      "type": "row",
+      "title": "GR-07 Biblioteca",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 54,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 20,
+      "type": "timeseries",
+      "title": "Salvar e remover livros por dia",
+      "description": "Ações de salvar e remover e leitores distintos que salvaram ou removeram.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 55,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT day::timestamp AS time, save_actions AS salvar, unsave_actions AS remover FROM reporting.reading_progress_daily WHERE $__timeFilter(day) ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 21,
+      "type": "row",
+      "title": "GR-08 Streaks e hábitos",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 63,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 22,
+      "type": "timeseries",
+      "title": "Usuários por faixa de streak",
+      "description": "Leitores em cada faixa de dias seguidos de leitura. Faixas mutuamente exclusivas.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 64,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT day::timestamp AS time, streak_1_day_users AS \"1 dia\", streak_2_6_day_users AS \"2-6 dias\", streak_7_29_day_users AS \"7-29 dias\", streak_30_plus_day_users AS \"30+ dias\" FROM reporting.reading_habits_daily WHERE $__timeFilter(day) ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 23,
+      "type": "row",
+      "title": "GR-09 Web x Mobile",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 72,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 24,
+      "type": "bargauge",
+      "title": "Atividade por plataforma no período",
+      "description": "Sessões e leitores por plataforma. Cada barra é uma plataforma; não somam pessoas.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 73,
+        "w": 24,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT platform AS plataforma, sum(sessions) AS sessões, sum(active_users) AS \"ativos (soma de dias)\" FROM reporting.reader_day WHERE $__timeFilter(day) AND population = '$population' GROUP BY platform ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true
+        }
+      }
+    },
+    {
+      "id": 25,
+      "type": "row",
+      "title": "GR-10 Top obras e idiomas (amostra mínima de 5 leitores)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 79,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 26,
+      "type": "table",
+      "title": "Top 10 obras por minutos no período",
+      "description": "Obras com pelo menos 5 leitores distintos no período. Abaixo disso a linha é suprimida.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 80,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT book_title AS obra, language AS idioma, sum(active_minutes) AS minutos, max(unique_readers) AS leitores, sum(completions) AS conclusões FROM reporting.book_engagement_daily WHERE $__timeFilter(day) AND aggregation_level = 'BOOK' AND unique_readers >= 5 GROUP BY book_title, language ORDER BY minutos DESC LIMIT 10"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 27,
+      "type": "bargauge",
+      "title": "Minutos por idioma",
+      "description": "Idiomas com pelo menos 5 leitores no período.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 88,
+        "w": 24,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT aggregation_key AS idioma, sum(active_minutes) AS minutos FROM reporting.book_engagement_daily WHERE $__timeFilter(day) AND aggregation_level = 'LANGUAGE' AND unique_readers >= 5 GROUP BY aggregation_key ORDER BY minutos DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true
+        }
+      }
+    }
+  ]
+}

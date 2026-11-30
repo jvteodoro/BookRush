@@ -1,0 +1,833 @@
+{
+  "uid": "bookrush-business-content",
+  "title": "BookRush · Negócio · Conteúdo, editorial e social",
+  "description": "PL-07 a PL-11, SO-01 a SO-05 e SO-07. Decide: há conteúdo suficiente e de direitos claros para o leitor? Como a comunidade interage e como a moderação e a curadoria estão andando? Contagens de snapshot não são somadas entre snapshots.",
+  "tags": [
+    "business",
+    "content",
+    "social"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5m",
+  "time": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "editable": false,
+  "templating": {
+    "list": [
+      {
+        "name": "population",
+        "label": "População",
+        "type": "custom",
+        "query": "UNCLASSIFIED",
+        "current": {
+          "text": "UNCLASSIFIED",
+          "value": "UNCLASSIFIED"
+        },
+        "options": [
+          {
+            "text": "UNCLASSIFIED",
+            "value": "UNCLASSIFIED",
+            "selected": true
+          }
+        ],
+        "description": "População de contas. Só UNCLASSIFIED hoje: contas de teste e internas não são separadas na projeção.",
+        "hide": 0
+      },
+      {
+        "name": "platform",
+        "label": "Plataforma",
+        "type": "custom",
+        "query": "web,mobile,UNKNOWN",
+        "includeAll": true,
+        "multi": true,
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "description": "Plataforma de origem. Séries por plataforma não são somadas entre plataformas.",
+        "hide": 0
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Confiabilidade dos dados",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Idade do dado mais antigo (min)",
+      "description": "Maior idade entre as projeções deste dashboard. Vermelho acima de 15 minutos.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT round(extract(epoch FROM now() - max(last_successful_refresh))/60) AS value FROM reporting.projection_health WHERE projection_name IN ('excerpt_production_snapshot','content_coverage_snapshot','editorial_quality_daily','import_quality_daily','backlog_snapshot','social_daily','moderation_daily','editorial_submission_funnel_daily','rights_status_daily')"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "m",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 15
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 3,
+      "type": "table",
+      "title": "Status das projeções",
+      "description": "Estado e idade da última atualização de cada projeção usada aqui.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 1,
+        "w": 18,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT projection_name AS projeção, refresh_status AS estado, round(extract(epoch FROM now() - last_successful_refresh)/60) AS idade_min FROM reporting.projection_health WHERE projection_name IN ('excerpt_production_snapshot','content_coverage_snapshot','editorial_quality_daily','import_quality_daily','backlog_snapshot','social_daily','moderation_daily','editorial_submission_funnel_daily','rights_status_daily') ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "row",
+      "title": "PL-07 Produção de trechos (último snapshot)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 5,
+      "type": "bargauge",
+      "title": "Trechos gerados por resultado e motivo",
+      "description": "Contagens do snapshot mais recente. Não infere aprovação nem publicação.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT outcome || ' · ' || reason_bucket AS resultado, sum(excerpt_count) AS trechos FROM reporting.excerpt_production_snapshot WHERE collected_at = (SELECT max(collected_at) FROM reporting.excerpt_production_snapshot) AND $__timeFilter(collected_at) GROUP BY outcome, reason_bucket ORDER BY 2 DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "bargauge",
+      "title": "Trechos por idioma e direitos",
+      "description": "Contagens do snapshot mais recente por idioma e estado de direitos.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 6,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT language || ' · ' || rights_status AS idioma_direitos, sum(excerpt_count) AS trechos FROM reporting.excerpt_production_snapshot WHERE collected_at = (SELECT max(collected_at) FROM reporting.excerpt_production_snapshot) GROUP BY language, rights_status ORDER BY 2 DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "row",
+      "title": "PL-08 Cobertura do corpus (último snapshot)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 8,
+      "type": "table",
+      "title": "Cobertura por idioma e direitos",
+      "description": "Livros ativos, com arquivo, prontos para leitor, analisados e com trechos elegíveis e rankeados. Contagens aninhadas, não somar entre linhas.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT language AS idioma, rights_status AS direitos, active_books AS ativos, books_with_active_assets AS com_arquivo, reader_ready_books AS prontos_leitor, analyzed_books AS analisados, eligible_excerpt_books AS com_trecho_elegivel, ranked_books AS rankeados FROM reporting.content_coverage_snapshot WHERE collected_at = (SELECT max(collected_at) FROM reporting.content_coverage_snapshot) ORDER BY 1, 2"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "type": "row",
+      "title": "PL-09 e PL-10 Qualidade editorial e de importação",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Itens disputados e adjudicados por dia",
+      "description": "Itens revisados com disputa e adjudicações registradas no dia.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT day::timestamp AS time, disputed_items AS disputados, adjudications AS adjudicações FROM reporting.editorial_quality_daily WHERE $__timeFilter(day) ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 11,
+      "type": "bargauge",
+      "title": "Importações por resultado de erro",
+      "description": "Itens importados por estado e bucket de erro no período.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT item_status || ' · ' || error_bucket AS resultado, sum(item_count) AS itens FROM reporting.import_quality_daily WHERE $__timeFilter(day) GROUP BY item_status, error_bucket ORDER BY 2 DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true
+        }
+      }
+    },
+    {
+      "id": 12,
+      "type": "row",
+      "title": "PL-11 Backlog e frescor (último snapshot por fila)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 13,
+      "type": "table",
+      "title": "Filas: pendências, idade e travamentos",
+      "description": "Estado da fila no snapshot mais recente. Idade em minutos, em vez de segundos crus.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT source_type AS origem, queue_name AS fila, pending_count AS pendentes, round(oldest_pending_age_seconds/60.0) AS idade_mais_antiga_min, failed_count AS falhas, stuck_count AS travados, refresh_status AS estado FROM reporting.backlog_snapshot WHERE collected_at = (SELECT max(collected_at) FROM reporting.backlog_snapshot) ORDER BY 1, 2"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 14,
+      "type": "row",
+      "title": "SO-01 Interações sociais",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 41,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Interações por dia",
+      "description": "Eventos aceitos por tipo; atores distintos aparecem à parte, sem somar entre dias.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 16,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT day::timestamp AS time, like_count AS curtidas, comment_count AS comentários, share_count AS compartilhamentos, book_saved_count AS salvamentos, follow_count AS seguidores FROM reporting.social_daily WHERE $__timeFilter(day) ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 16,
+      "type": "stat",
+      "title": "Atores distintos no período (máximo diário)",
+      "description": "Maior número de atores distintos em um dia. Atores não são somados entre dias.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 42,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT max(unique_actors) AS value FROM reporting.social_daily WHERE $__timeFilter(day)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 17,
+      "type": "row",
+      "title": "SO-02 Engajamento por obra",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 50,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 18,
+      "type": "table",
+      "title": "Obras: interações por visualização",
+      "description": "Interações ÷ visualizações viáveis por obra. Obras com menos de 5 leitores são suprimidas.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 51,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT book_title AS obra, language AS idioma, sum(interactions) AS interações, sum(viewable_count) AS visualizações, round(100.0 * sum(interactions) / nullif(sum(viewable_count),0), 2) AS taxa_pct, max(unique_readers) AS leitores FROM reporting.book_engagement_daily WHERE $__timeFilter(day) AND aggregation_level = 'BOOK' AND unique_readers >= 5 GROUP BY book_title, language ORDER BY taxa_pct DESC NULLS LAST LIMIT 20"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 19,
+      "type": "row",
+      "title": "SO-03 e SO-04 Moderação",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 59,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 20,
+      "type": "timeseries",
+      "title": "Denúncias abertas e em revisão",
+      "description": "Estado das denúncias no dia (aberta e em revisão).",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 60,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT day::timestamp AS time, open_count AS abertas, in_review_count AS em_revisão FROM reporting.moderation_daily WHERE $__timeFilter(day) ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 21,
+      "type": "timeseries",
+      "title": "Tempo de resolução (P50 e P95)",
+      "description": "Tempo de resolução das denúncias, em horas.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 60,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT day::timestamp AS time, round(p50_resolution_seconds/3600.0, 1) AS \"P50 h\", round(p95_resolution_seconds/3600.0, 1) AS \"P95 h\" FROM reporting.moderation_daily WHERE $__timeFilter(day) ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "h"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 22,
+      "type": "row",
+      "title": "SO-05 Funil editorial por data de submissão",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 68,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 23,
+      "type": "bargauge",
+      "title": "Submissões que chegaram a cada etapa",
+      "description": "Submissões distintas agrupadas pela data de submissão. Cada submissão aparece em uma só coorte.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 69,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT etapa, valor FROM (SELECT 1 AS ord, 'Submetidas' AS etapa, sum(submissions) AS valor FROM reporting.editorial_submission_funnel_daily WHERE $__timeFilter(cohort_day) UNION ALL SELECT 2, 'Revisadas', sum(reviewed_submissions) FROM reporting.editorial_submission_funnel_daily WHERE $__timeFilter(cohort_day) UNION ALL SELECT 3, 'Aprovadas', sum(approved_submissions) FROM reporting.editorial_submission_funnel_daily WHERE $__timeFilter(cohort_day) UNION ALL SELECT 4, 'Publicadas', sum(published_submissions) FROM reporting.editorial_submission_funnel_daily WHERE $__timeFilter(cohort_day) UNION ALL SELECT 5, 'Ativas', sum(active_published_submissions) FROM reporting.editorial_submission_funnel_daily WHERE $__timeFilter(cohort_day)) f ORDER BY ord"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true
+        }
+      }
+    },
+    {
+      "id": 24,
+      "type": "row",
+      "title": "SO-07 Direitos e licenças (último dia)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 77,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 25,
+      "type": "bargauge",
+      "title": "Itens por estado de direitos, tipo e território",
+      "description": "Decisões atuais no dia mais recente. Atestações de publisher ficam em série separada.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 78,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT right_type || ' · ' || territory || ' · ' || status AS direito, sum(item_count) AS itens FROM reporting.rights_status_daily WHERE day = (SELECT max(day) FROM reporting.rights_status_daily) GROUP BY right_type, territory, status ORDER BY 2 DESC LIMIT 25"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true
+        }
+      }
+    }
+  ]
+}

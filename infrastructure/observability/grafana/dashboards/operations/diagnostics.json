@@ -1,0 +1,385 @@
+{
+  "uid": "bookrush-operations-diagnostics",
+  "title": "BookRush · Operações · Diagnóstico",
+  "description": "JVM, GC, threads, p50/p99 por rota e custo do TSDB. Sai da visão técnica para não poluir o acompanhamento diário.",
+  "tags": [
+    "operations",
+    "diagnostics"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "editable": false,
+  "templating": {
+    "list": [
+      {
+        "name": "service",
+        "label": "Serviço",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "bookrush-prometheus"
+        },
+        "includeAll": true,
+        "multi": true,
+        "query": {
+          "query": "label_values(http_server_requests_seconds_count{job=\"bookrush-java\"}, service)",
+          "refId": "svc"
+        },
+        "refresh": 2,
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "hide": 0
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "JVM (OP-05)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "OP-05d Memória JVM usada",
+      "description": "Heap e não-heap usados por serviço.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "sum by (service) (jvm_memory_used_bytes{job=\"bookrush-java\",service=~\"$service\"})",
+          "legendFormat": "{{service}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "OP-05e CPU de processo JVM",
+      "description": "Uso de CPU do processo por serviço.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "sum by (service) (rate(process_cpu_seconds_total{job=\"bookrush-java\",service=~\"$service\"}[5m]))",
+          "legendFormat": "{{service}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "OP-05f Threads vivas",
+      "description": "Threads vivas por serviço.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "max by (service) (jvm_threads_live_threads{job=\"bookrush-java\",service=~\"$service\"})",
+          "legendFormat": "{{service}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "OP-05g Pausas de GC (média)",
+      "description": "Duração média de pausas de GC.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "sum by (service) (rate(jvm_gc_pause_seconds_sum{job=\"bookrush-java\",service=~\"$service\"}[5m])) / clamp_min(sum by (service) (rate(jvm_gc_pause_seconds_count{job=\"bookrush-java\",service=~\"$service\"}[5m])), 0.001)",
+          "legendFormat": "{{service}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "OP-05h Pausas de GC por segundo",
+      "description": "Frequência de pausas de GC.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "sum by (service) (rate(jvm_gc_pause_seconds_count{job=\"bookrush-java\",service=~\"$service\"}[5m]))",
+          "legendFormat": "{{service}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "type": "row",
+      "title": "Rotas: p50 e p99 (OP-04 detalhado)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "OP-04a Latência p50 por rota (top 10)",
+      "description": "p50 das 10 rotas mais lentas por p50, filtradas por $service.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "topk(10, histogram_quantile(0.50, sum by (service, uri, le) (rate(http_server_requests_seconds_bucket{job=\"bookrush-java\",service=~\"$service\"}[5m]))))",
+          "legendFormat": "{{service}} {{uri}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "OP-04b Latência p99 por rota (top 10)",
+      "description": "p99 das 10 rotas mais lentas, filtradas por $service.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 26,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "topk(10, histogram_quantile(0.99, sum by (service, uri, le) (rate(http_server_requests_seconds_bucket{job=\"bookrush-java\",service=~\"$service\"}[5m]))))",
+          "legendFormat": "{{service}} {{uri}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 10,
+      "type": "row",
+      "title": "Telemetria e TSDB (DQ-07)",
+      "collapsed": true,
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "DQ-07a Séries ativas no TSDB",
+      "description": "Séries na cabeça do Prometheus: custo de cardinalidade.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "prometheus_tsdb_head_series",
+          "legendFormat": "séries"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "DQ-07b Falhas de scrape",
+      "description": "Alvos de scrape com up = 0.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bookrush-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 35,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bookrush-prometheus"
+          },
+          "expr": "count(up == 0) or vector(0)",
+          "legendFormat": "alvos fora"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    }
+  ]
+}
