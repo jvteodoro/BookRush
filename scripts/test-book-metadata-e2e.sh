@@ -13,12 +13,19 @@ gateway="$network-gateway"
 probe="$network-probe"
 work_dir="$(mktemp -d)"
 services=(reader-state-service reader-bff-service catalog-service)
+phase="initialization"
 images=()
 for service in "${services[@]}"; do images+=("bookrush/metadata-$service:$suffix" "bookrush/metadata-$service-test:$suffix"); done
 cleanup() {
   local result=$?
+  trap - EXIT
   if (( result != 0 )); then
-    for container in "$state" "$bff" "$catalog" "$keycloak" "$gateway"; do docker logs --tail 70 "$container" >&2 || true; done
+    echo "Book metadata E2E failed during: $phase (exit $result)" >&2
+    for container in "$state" "$bff" "$catalog" "$keycloak" "$gateway"; do
+      if docker container inspect "$container" >/dev/null 2>&1; then
+        docker logs --tail 70 "$container" >&2 || true
+      fi
+    done
   fi
   docker rm -fv "$probe" "$gateway" "$bff" "$state" "$catalog" "$keycloak" "$postgres" >/dev/null 2>&1 || true
   docker network rm "$network" >/dev/null 2>&1 || true
@@ -28,10 +35,17 @@ cleanup() {
 }
 trap cleanup EXIT
 for service in "${services[@]}"; do
+  phase="build test image: $service"
+  echo "Book metadata E2E: $phase"
   docker build --target build -q -t "bookrush/metadata-$service-test:$suffix" -f "services/$service/Dockerfile" . >/dev/null
+  phase="Maven verify: $service"
+  echo "Book metadata E2E: $phase"
   docker run --rm "bookrush/metadata-$service-test:$suffix" mvn -B verify
+  phase="build runtime image: $service"
+  echo "Book metadata E2E: $phase"
   docker build -q -t "bookrush/metadata-$service:$suffix" -f "services/$service/Dockerfile" . >/dev/null
 done
+phase="PostgreSQL and V8-to-V9 upgrade fixture"
 docker network create "$network" >/dev/null
 docker run -d --name "$postgres" --network "$network" --network-alias postgres \
   -e POSTGRES_DB=bookrush -e POSTGRES_USER=bookrush -e POSTGRES_PASSWORD=disposable postgres:16-alpine >/dev/null
@@ -56,8 +70,11 @@ docker exec -i "$postgres" psql -v ON_ERROR_STOP=1 -U bookrush -d upgrade < serv
 [[ "$(docker exec "$postgres" psql -At -U bookrush -d upgrade -c "SELECT count(*) FROM reader_state.recent WHERE subject_key='legacy'")" == 1 ]]
 # Existing integration suites run against a separate disposable database.
 docker exec "$postgres" createdb -U bookrush catalog_tests
+phase="catalog Maven integration-tests on PostgreSQL"
+echo "Book metadata E2E: $phase"
 docker run --rm --network "$network" -e DB_HOST=postgres -e DB_NAME=catalog_tests \
   -e DB_USERNAME=bookrush -e DB_PASSWORD=disposable "bookrush/metadata-catalog-service-test:$suffix" mvn -B -Pintegration-tests verify
+phase="start Keycloak, state, BFF and catalog"
 cp scripts/fixtures/reader-test-realm.json "$work_dir/realm.json"
 docker create --name "$keycloak" --network "$network" --network-alias keycloak \
   -e JAVA_OPTS_APPEND="-Xms128m -Xmx512m" quay.io/keycloak/keycloak:25.0 start-dev --import-realm >/dev/null
@@ -90,6 +107,8 @@ docker exec -i "$postgres" psql -v ON_ERROR_STOP=1 -U bookrush -d bookrush < scr
 # Simulate the stable host checkout missing a feature route. Exercise the real
 # deploy override so tests cannot pass merely by copying the branch file to
 # Traefik while production still reads the old host mount.
+phase="versioned gateway and HTTP contracts"
+export PUBLISHER_INGESTION_CALLBACK_TOKEN=metadata-fixture-only
 export BOOKRUSH_TRAEFIK_DYNAMIC_CONFIG="$(cat infrastructure/traefik/dynamic.yaml)"
 for variable in KEYCLOAK_IMAGE BOOK_CONTENT_IMAGE PUBLISHER_IMAGE FAMILY_IMAGE SUBSCRIPTION_IMAGE SEAWEEDFS_IMAGE BACKEND_IMAGE FRONTEND_IMAGE INGESTION_IMAGE ANALYTICS_IMAGE ANALYTICS_RUNTIME_IMAGE BEHAVIOR_IMAGE RECOMMENDATION_IMAGE READER_BFF_IMAGE READER_STATE_IMAGE READER_PROFILE_IMAGE SOCIAL_IMAGE ADMIN_SERVICE_IMAGE ADMIN_WEB_IMAGE; do
   export "$variable=unused/deploy-contract:fixture"
@@ -110,7 +129,7 @@ networks:
 YAML
 docker compose --project-name "$network" --env-file .env.example \
   -f "$work_dir/gateway.compose.yaml" -f infrastructure/jenkins/deploy-images.compose.yaml \
-  create --no-build --pull never reverse-proxy >/dev/null
+  create --no-build --pull missing reverse-proxy >/dev/null
 sed 's@ || PathPrefix(`/api/v1/reader/library/`)@@' infrastructure/traefik/dynamic.yaml > "$work_dir/stale-routes.yaml"
 docker cp "$work_dir/stale-routes.yaml" "$gateway:/dynamic.yaml" >/dev/null
 docker start "$gateway" >/dev/null

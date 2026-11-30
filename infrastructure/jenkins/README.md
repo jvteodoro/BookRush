@@ -692,3 +692,17 @@ mantém acessíveis os nomes internos `postgres`, `keycloak` e
 Em produção, o smoke Premium/Família usa a credencial de teste existente
 `bookrush-product-e2e` para obter um JWT OIDC e consultar a assinatura,
 os entitlements, os convites e a sessão da conta de teste pelo gateway público.
+
+### Falha antecipada no E2E de metadados
+
+O harness informa o serviço e a fase (build, Maven verify, integração PostgreSQL
+ou gateway) e preserva o código de saída original. A limpeza só busca logs de
+containers existentes: falhas de Maven anteriores ao bootstrap não devem gerar
+`No such container` para state/BFF/catalog/Keycloak/gateway.
+`python3 scripts/test-book-metadata-harness.py` cobre falhas de build e Maven.
+O gateway usa uma credencial callback exclusivamente de fixture para satisfazer
+o contrato Compose sem ler credenciais protegidas. O teste de upgrade isolado
+PublisherIdentifierMigrationIT exige TEST_DATABASE_URL e não usa o banco da
+suíte geral de catálogo. Ambos os cenários permanecem na pipeline.
+O gateway de teste usa `--pull missing` para obter a imagem Traefik versionada
+quando o agente está limpo; não depende de outro E2E ter aquecido o cache.
