@@ -569,3 +569,10 @@ A carga inicial chama `loadRecommendationFeedWithRetry` (`src/app/catalogApi.ts`
 até três vezes quando a requisição falha, a resposta não é OK ou a lista vem vazia, com
 espera crescente de 1 s e 2 s. Sem isso, uma falha transitória deixava o feed vazio até
 recarregar a página. A latência do backend do feed não é tratada aqui.
+
+## Publicador
+
+O menu Publicador abre a área de autor em `/admin/author` com a conta do produto,
+para salvar rascunhos, anexar EPUB/PDF e enviar para revisão. A sessão editorial
+em `/admin/publisher` é reservada à revisão e não pode ser usada como autoria.
+A entrada de autor usa PKCE do client bookrush-web e não recebe bearer na URL.

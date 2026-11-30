@@ -730,3 +730,16 @@ do curl, em vez de tentar ler logs do ID já removido.
 `CATALOG_SECURITY_PUBLIC_BIBLIOGRAPHY` vem `true` por padrão no compose. Com acesso de produto
 ligado, o catálogo protege listagem e detalhes de livro; o recommendation-service busca candidatos
 sem token de usuário, então o feed só monta com essa flag. Mídias continuam protegidas.
+
+### Entrada de autor no build administrativo
+
+A imagem admin-web contém `/admin/author` com autenticação produto e a entrada
+editorial `/admin/publisher`. O client produto existente permite o callback do
+host público `/admin/author`; não há nova migration nem concessão de privilégio.
+O build executa quatro testes Chromium de publicação, incluindo a passagem da
+console para a sessão de autor e o formulário após erro temporário da lista.
+Os defaults VITE_AUTHOR_KEYCLOAK_REALM=bookrush e
+VITE_AUTHOR_KEYCLOAK_CLIENT_ID=bookrush-web devem corresponder ao issuer/client
+permitidos no publisher-service. Em outro host público, defina
+VITE_PUBLIC_APP_URL no build. Valide a imagem administrativa e o frontend do
+leitor juntos para atualizar também o link do menu.

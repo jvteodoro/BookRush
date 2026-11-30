@@ -1,0 +1,17 @@
+{
+  "clients": [
+    {
+      "clientId": "bookrush-catalog-product-access-s2s",
+      "protocol": "openid-connect",
+      "enabled": true,
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [
+        "product-access.evaluate"
+      ]
+    }
+  ]
+}

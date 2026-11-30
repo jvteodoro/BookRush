@@ -4,11 +4,20 @@ import { config } from "../lib/config";
 import { setAccessToken } from "../lib/http";
 import { AuthContext, AuthState } from "./auth-context";
 
+import { isAuthorEntry } from "../features/publisher/publisherEntry";
+
+const authorMode = isAuthorEntry(window.location.pathname, config.basePath);
+const loginUri = window.location.origin + window.location.pathname;
 const kc = new Keycloak({
   url: config.keycloak.url,
-  realm: config.keycloak.realm,
-  clientId: config.keycloak.clientId,
+  realm: authorMode ? config.authorKeycloak.realm : config.keycloak.realm,
+  clientId: authorMode
+    ? config.authorKeycloak.clientId
+    : config.keycloak.clientId,
 });
+
+// React StrictMode can replay the effect; a PKCE callback must be consumed once.
+let initialization: Promise<boolean> | undefined;
 
 export function AuthProvider({ children }: PropsWithChildren) {
   const [state, setState] = useState({
@@ -28,11 +37,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     if (config.useMocks) return;
     let mounted = true;
-    kc.init({
-      onLoad: "login-required",
-      pkceMethod: "S256",
-      checkLoginIframe: false,
-    })
+    initialization ??= Promise.resolve().then(() =>
+      kc.init({
+        onLoad: "login-required",
+        pkceMethod: "S256",
+        checkLoginIframe: false,
+        redirectUri: loginUri,
+      }),
+    );
+    initialization
       .then(async (authenticated) => {
         if (!mounted) return;
         const parsed = kc.tokenParsed as Record<string, unknown> | undefined;
@@ -54,7 +67,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       })
       .catch((error: unknown) => {
         if (!mounted) return;
-        console.error("admin-web Keycloak initialization failed", error);
+        console.error("BookRush session initialization failed", error);
         setAccessToken(undefined);
         setState({ ready: true, authenticated: false });
       });
@@ -63,7 +76,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         kc
           .updateToken(45)
           .then(() => setAccessToken(kc.token))
-          .catch(() => kc.login()),
+          .catch(() => kc.login({ redirectUri: loginUri })),
       30000,
     );
     return () => {
@@ -82,12 +95,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
       roles: profile.roles,
       login: () => {
         if (config.useMocks) return;
-        void kc.login();
+        void kc.login({ redirectUri: loginUri });
       },
       logout: () => {
         setAccessToken(undefined);
         if (config.useMocks) location.reload();
-        else void kc.logout({ redirectUri: location.origin });
+        else
+          void kc.logout({
+            redirectUri: authorMode ? config.publicAppUrl : location.origin,
+          });
       },
     }),
     [state, profile],

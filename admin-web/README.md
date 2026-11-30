@@ -31,13 +31,16 @@ Veja `docs/ARCHITECTURE.md`, `docs/API-CONTRACTS.md` e `docs/KEYCLOAK.md`.
 
 ### Estatísticas de publicador
 
-A rota `/publisher` (publicada em `/admin/publisher`) mostra somente os livros da conta de publicação autenticada no realm de plataforma. Selecione uma publicação e o período de 7, 30, 90 ou 365 dias para consultar totais e tabela diária. Ausência de publicação confirmada, falta de atividade e falha de consulta têm estados distintos. A consulta sempre usa o HTTP client autenticado, sem dados de demonstração. O publisher-service precisa da identidade S2S descrita em `services/publisher-service/docs/api.md`.
+A rota `/author` (publicada em `/admin/author`) mostra os livros da conta de
+leitor no realm produto. Ela inicializa o client bookrush-web por PKCE, em uma
+entrada própria sem a sidebar administrativa. `/admin/publisher` mantém a sessão
+editorial, exibe o botão para abrir a área de autor e a fila de revisão. Selecione uma publicação e o período de 7, 30, 90 ou 365 dias para consultar totais e tabela diária. Ausência de publicação confirmada, falta de atividade e falha de consulta têm estados distintos. A consulta sempre usa o HTTP client autenticado, sem dados de demonstração. O publisher-service precisa da identidade S2S descrita em `services/publisher-service/docs/api.md`.
 
 Teste do fluxo no Chromium: `node --test tests/publisher-statistics.e2e.mjs` (CHROMIUM_PATH pode selecionar um executável instalado). O teste usa API simulada e confirma bearer, troca de livro/período, totais, ausência de atividade e recuperação de erro; não substitui login e smoke no gateway real.
 
 ### Enviar um livro próprio
 
-Em `/admin/publisher`, use **Publicar um livro**: salve um título, anexe EPUB/PDF e
+Em `/admin/author`, use **Publicar um livro**: salve um título, anexe EPUB/PDF e
 envie para revisão após a confirmação do arquivo. Rascunhos podem ser retomados
 após recarregar. Envio não implica aprovação automática; acompanhe o status na
 lista de livros. O storage e a integração de ingestão precisam estar habilitados
@@ -45,3 +48,25 @@ conforme `services/publisher-service/docs/api.md`.
 
 Validação da interface: `npm run build`, `npm run lint`, `npm test` e
 `node --test tests/publisher-publishing.e2e.mjs tests/publisher-statistics.e2e.mjs`.
+
+### Sessões de autor e edição
+
+O formulário permanece visível se a consulta da lista falhar. A entrada de autor
+não consulta a fila administrativa; a página editorial não consulta submissões
+pessoais com o token plataforma. Navegação entre as entradas recarrega a página,
+separando o cache e os tokens em memória. A autorização do backend é preservada.
+O callback PKCE retorna à mesma entrada `/admin/author` e já está coberto pelo
+redirect wildcard do client bookrush-web no host do leitor.
+
+Build args opcionais: VITE_AUTHOR_KEYCLOAK_REALM (bookrush),
+VITE_AUTHOR_KEYCLOAK_CLIENT_ID (bookrush-web), VITE_PUBLIC_APP_URL (host público do
+leitor). A console em outro hostname aponta ao host público para respeitar os
+redirects/origens do client produto. O Compose mapeia ADMIN_WEB_AUTHOR_REALM,
+ADMIN_WEB_AUTHOR_CLIENT_ID e BOOKRUSH_PUBLIC_URL. O Docker/Jenkins usa os defaults
+da instalação BookRush e valida os quatro fluxos Chromium antes do runtime.
+
+Depois de `npm run build`, rode `node --test tests/publisher-*.e2e.mjs`.
+O teste de entrada exercita AuthProvider/Router reais com adaptador OIDC fixture,
+API que recusa o token editorial na autoria, passagem entre páginas, criação com
+sessão produto e falha/retry da lista em desktop/mobile. Isso não substitui o
+smoke público com o Keycloak real e a imagem efetivamente implantada.
