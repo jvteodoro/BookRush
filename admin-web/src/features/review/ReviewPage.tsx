@@ -212,6 +212,7 @@ export function ReviewPage() {
             loading={books.isLoading}
             error={books.error}
             action={action}
+            openPublisherQueue={() => setTab("publisher")}
             openAsset={openAsset}
             expandedBookId={expandedBookId}
             toggleBook={(bookId) =>
@@ -265,6 +266,7 @@ function QueueContent({
   error,
   action,
   openAsset,
+  openPublisherQueue,
   expandedBookId,
   toggleBook,
 }: {
@@ -272,6 +274,7 @@ function QueueContent({
   loading: boolean;
   error: unknown;
   action: ReviewAction;
+  openPublisherQueue: () => void;
   openAsset: (book: ReviewBook, asset: ReviewAsset) => void;
   expandedBookId: string | null;
   toggleBook: (bookId: string) => void;
@@ -317,7 +320,10 @@ function QueueContent({
               onClick={() => toggleBook(book.id)}
             >
               <div>
-                <span className="source">GUTENBERG / REVIEW_REQUIRED</span>
+                <span className="source">
+                  {book.publisherSubmission ? "PUBLICADOR" : "CATÁLOGO"} /
+                  REVIEW_REQUIRED
+                </span>
                 <h2>
                   {book.canonicalTitle ??
                     book.originalTitle ??
@@ -347,10 +353,16 @@ function QueueContent({
                 variant="primary"
                 className="primary-action"
                 disabled={action.isPending}
-                onClick={() => action.mutate({ kind: "book", bookId: book.id })}
+                onClick={() =>
+                  book.publisherSubmission
+                    ? openPublisherQueue()
+                    : action.mutate({ kind: "book", bookId: book.id })
+                }
               >
                 <ShieldCheck size={16} />
-                Aprovar livro
+                {book.publisherSubmission
+                  ? "Revisar submissão"
+                  : "Aprovar livro"}
               </Button>
             </div>
           </div>

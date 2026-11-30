@@ -20,15 +20,19 @@ public class PublisherIngestionClient {
     this.properties = properties;
   }
 
-  public void process(UUID submissionId, String title, String objectKey, String bucket, String contentType, String sha256) {
+  public void process(UUID submissionId, String title, String objectKey, String bucket, String contentType, String sha256,
+      String authorName, String category) {
     if (properties.token() == null || properties.token().isBlank()) {
       throw new IllegalStateException("publisher ingestion token is not configured");
     }
+    var body = new java.util.LinkedHashMap<String, Object>(Map.of("submissionId", submissionId,
+        "title", title, "objectKey", objectKey, "bucket", bucket, "contentType", contentType, "sha256", sha256));
+    if (authorName != null) body.put("authorName", authorName);
+    if (category != null) body.put("category", category);
     client.post()
         .uri("/api/internal/v1/ingestion/publisher-submissions/process")
         .header("X-BookRush-Ingestion-Token", properties.token())
-        .body(Map.of("submissionId", submissionId, "title", title, "objectKey", objectKey,
-            "bucket", bucket, "contentType", contentType, "sha256", sha256))
+        .body(body)
         .retrieve()
         .toBodilessEntity();
   }

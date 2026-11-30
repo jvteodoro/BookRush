@@ -35,7 +35,7 @@ import static com.bookrush.publisherservice.api.PublisherOwnership.OWN;
 @RequestMapping("/api/v1/publisher")
 public class PublisherController {
   private static final String SUBMISSIONS = """
-      SELECT id,title,status,catalog_book_id,source_code,source_external_id,ingestion_job_id,linked_at,created_at,updated_at
+      SELECT id,title,author_name,category,status,catalog_book_id,source_code,source_external_id,ingestion_job_id,linked_at,created_at,updated_at
       FROM publisher.submission WHERE
       """;
   private final JdbcTemplate db;
@@ -60,12 +60,12 @@ public class PublisherController {
   }
 
   public record Submission(@NotBlank @Size(max = 300) String title, UUID catalogBookId, String sourceCode,
-                           String sourceExternalId) {}
+                           String sourceExternalId, @Size(max = 200) String authorName, @Size(max = 120) String category) {}
   public record Metadata(String synopsis, String language, String isbn, String publisherName, List<String> keywords) {}
   public record Rights(@NotBlank String rightType, String territory, String evidenceReference, boolean claimsOwnRights) {}
   public record Review(@NotBlank String status, String reasonCode, String notes) {}
   private record Upload(String objectKey, String contentType, String sha256) {}
-  private record Dispatch(String status, String previousStatus, String title, Upload upload, boolean changed) {}
+  private record Dispatch(String status, String previousStatus, String title, String authorName, String category, Upload upload, boolean changed) {}
 
   @PostMapping("/submissions")
   @Transactional
@@ -75,12 +75,16 @@ public class PublisherController {
     UUID id = UUID.randomUUID();
     db.update("""
         INSERT INTO publisher.submission
-          (id,subject_key,identity_issuer,identity_subject,title,catalog_book_id,source_code,source_external_id)
-        VALUES (?,?,?,?,?,?,?,?)
+          (id,subject_key,identity_issuer,identity_subject,title,catalog_book_id,source_code,source_external_id,author_name,category)
+        VALUES (?,?,?,?,?,?,?,?,?,?)
         """, id, actor.subject(), actor.issuer(), actor.subject(), input.title(), input.catalogBookId(),
-        input.sourceCode(), input.sourceExternalId());
+        input.sourceCode(), input.sourceExternalId(), optionalText(input.authorName()), optionalText(input.category()));
     eventAfterCommit("PUBLISHER_SUBMISSION_CREATED", input.catalogBookId(), Map.of("submissionId", id), request);
     return Map.of("id", id, "title", input.title(), "status", "DRAFT");
+  }
+
+  private static String optionalText(String value) {
+    return value == null || value.isBlank() ? null : value.strip();
   }
 
   @GetMapping("/submissions")
@@ -167,7 +171,7 @@ public class PublisherController {
       // Ingestion synchronously calls catalog-link, so no publisher database lock
       // can be held during this HTTP call.
       try {
-        ingestion.process(id, dispatch.title(), upload.objectKey(), stagingBucket, upload.contentType(), upload.sha256());
+        ingestion.process(id, dispatch.title(), upload.objectKey(), stagingBucket, upload.contentType(), upload.sha256(), dispatch.authorName(), dispatch.category());
       } catch (RuntimeException failure) {
         db.update("UPDATE publisher.submission SET status=?,updated_at=now() "
             + "WHERE id=? AND " + OWN + " AND status='SUBMITTED'",
@@ -194,7 +198,7 @@ public class PublisherController {
   private Dispatch prepareSubmit(UUID id, TechnicalIdentity actor) {
     var submission = ownership.lock(id, actor);
     if ("PROCESSING".equals(submission.status()) || "SUBMITTED".equals(submission.status())) {
-      return new Dispatch(submission.status(), null, submission.title(), null, false);
+      return new Dispatch(submission.status(), null, submission.title(), null, null, null, false);
     }
     submission.requireEditable();
     Upload upload = db.query("""
@@ -206,7 +210,9 @@ public class PublisherController {
     if (upload == null) throw new ResponseStatusException(HttpStatus.CONFLICT, "a finalized upload is required before review");
     db.update("UPDATE publisher.submission SET status='SUBMITTED',updated_at=now() WHERE id=? AND " + OWN,
         id, actor.issuer(), actor.subject());
-    return new Dispatch("SUBMITTED", submission.status(), submission.title(), upload, true);
+    var metadata = db.queryForMap("SELECT author_name,category FROM publisher.submission WHERE id=?", id);
+    return new Dispatch("SUBMITTED", submission.status(), submission.title(),
+        (String) metadata.get("author_name"), (String) metadata.get("category"), upload, true);
   }
 
   @PostMapping("/submissions/{id}/withdraw")

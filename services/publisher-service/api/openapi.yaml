@@ -272,6 +272,8 @@ components:
       required: [title]
       properties:
         title: {type: string, maxLength: 300}
+        authorName: {type: string, maxLength: 200, description: Optional author credit.}
+        category: {type: string, maxLength: 120, description: Optional catalog category.}
         catalogBookId: {type: string, format: uuid, description: Optional hint. Editorial approval requires a confirmed ingestion link.}
         sourceCode: {type: string}
         sourceExternalId: {type: string}

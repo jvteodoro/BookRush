@@ -28,7 +28,11 @@ mostrar **Fila indisponível**, confirme no Traefik que
 `GET /api/admin/books/review` chegou ao catálogo. Na aba **Submissões de
 autores**, a consulta é `GET /api/v1/publisher/review` e deve chegar ao
 publicador. Valide as duas requisições com a sessão de um operador após o
-deploy.
+deploy. Para obras de autores, use **Aprovar publicação** nessa aba.
+Essa operação libera o EPUB para distribuição e ativa o livro; a aprovação
+genérica do catálogo responde com conflito para essas obras. Se uma obra
+antiga foi ativada pela fila genérica e a submissão ainda está em revisão,
+aprove a submissão do autor para liberar o arquivo existente.
 
 Ao adicionar um microserviço, publique apenas a porta interna na rede Docker e
 acrescente uma rota e um serviço no provider de arquivo. Não publique a porta do
