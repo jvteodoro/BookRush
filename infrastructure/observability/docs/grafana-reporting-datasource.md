@@ -20,3 +20,11 @@ O Grafana lê os KPIs de negócio do schema `reporting` do PostgreSQL pelo datas
 
 - `SELECT` em `reporting` funciona; `SELECT` em `behavior` retorna "permission denied".
 - `CREATE TABLE` falha por transação somente leitura.
+
+## Pastas de dashboards
+
+- `dashboards/business/` → pasta Grafana "BookRush · Negócio" (Viewer lê; Editor/Admin editam).
+- `dashboards/operations/` → pasta Grafana "BookRush · Operações".
+
+Cada pasta tem um provider próprio em `provisioning/dashboards/dashboards.yml`. O deploy copia a
+pasta `infrastructure/observability` inteira para o volume de configuração, com as subpastas.
