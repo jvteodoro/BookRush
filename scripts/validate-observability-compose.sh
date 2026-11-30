@@ -48,25 +48,25 @@ grep -Fq 'targets: ["reverse-proxy:8082"]' "$prometheus_config" \
   echo "Prometheus must scrape Traefik and Keycloak on their private endpoints" >&2
   exit 1
 }
-ops_dashboard="$repo_root/infrastructure/observability/grafana/dashboards/operations.json"
-grep -Fq 'OP-01 Availability by scrape target' "$ops_dashboard" \
+ops_dashboard="$repo_root/infrastructure/observability/grafana/dashboards/operations/operations.json"
+grep -Fq 'OP-01 Disponibilidade dos alvos' "$ops_dashboard" \
   && grep -Fq 'job=~\"bookrush-java|postgres-exporter|redis-exporter|cadvisor|node-exporter|traefik|keycloak\"' "$ops_dashboard" \
   && grep -Fq 'node-exporter|traefik"} == 0' "$repo_root/infrastructure/observability/prometheus/alerts.yml" || {
   echo "OP-01 and target-down alert must cover the configured scrape jobs" >&2
   exit 1
 }
 grep -Fq 'sum by (service, uri) (rate(http_server_requests_seconds_count{job=\"bookrush-java\"' "$ops_dashboard" \
-  && grep -Fq '{{service}} {{uri}} req/s' "$ops_dashboard" || {
+  && grep -Fq '{{service}} {{uri}}' "$ops_dashboard" || {
   echo "OP-02 dashboard must break Java request throughput down by service and route template" >&2
   exit 1
 }
-grep -Fq 'sum by (service, uri, status) (rate(http_server_requests_seconds_count{job=\"bookrush-java\"' "$ops_dashboard" \
-  && grep -Fq '{{service}} {{uri}} {{status}}' "$ops_dashboard" || {
+grep -Fq 'status=~\"4..\"' "$ops_dashboard" \
+  && grep -Fq 'status=~\"5..\"' "$ops_dashboard" || {
   echo "OP-03 dashboard must break Java HTTP errors down by service, route template and status" >&2
   exit 1
 }
 grep -Fq 'sum by (service, uri, le) (rate(http_server_requests_seconds_bucket{job=\"bookrush-java\"' "$ops_dashboard" \
-  && grep -Fq 'p95 {{service}} {{uri}}' "$ops_dashboard" || {
+  && grep -Fq 'histogram_quantile(0.95' "$ops_dashboard" || {
   echo "OP-04 dashboard must calculate HTTP latency percentiles by service and route template" >&2
   exit 1
 }

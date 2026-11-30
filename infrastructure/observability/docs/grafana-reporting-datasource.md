@@ -68,3 +68,7 @@ de produção com `infrastructure/database/provision-grafana-readonly.sh`.
 
 A validação de compose do pipeline (`scripts/validate-observability-compose.sh`) usa valores de
 fixture para as três variáveis, sem tocar nos valores reais.
+
+O dashboard `operations/operations.json` mantém os painéis que o validador de observabilidade exige:
+5xx por serviço com guarda de tráfego (OP-03), commits e rollbacks do PostgreSQL (OP-06) e
+resultados HTTP do Keycloak (OP-09). O validador aponta para o novo caminho do arquivo.
