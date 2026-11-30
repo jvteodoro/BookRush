@@ -4,11 +4,13 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.util.UUID;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.dao.DataIntegrityViolationException;
 
 /** Must run on the fresh disposable publishing database, before catalog startup. */
+@EnabledIfEnvironmentVariable(named = "TEST_DATABASE_URL", matches = ".+")
 class PublisherIdentifierMigrationIT {
   @Test void publisherIdentifierUpgradePreservesExistingBooks() {
     var source=new DriverManagerDataSource(System.getenv("TEST_DATABASE_URL"),"fixture","fixture-only");
