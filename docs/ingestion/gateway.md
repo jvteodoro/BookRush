@@ -11,12 +11,24 @@ si pela rede `bookrush`:
 |---|---|---|
 | `/` | `frontend:8080` | fallback de menor prioridade |
 | `/api` | `catalog-service:8080` | catálogo e assets |
+| `/api/admin/books` e subrotas | `catalog-service:8080` | fila editorial do catálogo, histórico, inspeção de arquivos e aprovações |
+| Demais rotas sob `/api/admin` | `admin-service:8100` | relatórios administrativos |
+| `/api/v1/publisher` | `publisher-service:8099` | submissões de autores e decisões editoriais |
 | `/ingestion` | `book-ingestion-service:8090` | prefixo removido antes do serviço |
 | `/ingestion-docs/*` | `book-ingestion-service:8090` | prefixo preservado; corresponde ao `springdoc` do serviço |
 | `/swagger-ui/*`, `/v3/api-docs` | `catalog-service:8080` | documentação do catálogo |
 | `/api/v1/reader/feed`, `/recommendations`, `/library`, `/recent`, `/streak` | `reader-bff-service:8101` | composição do leitor |
 | `/api/v1/reader/books/*`, `/api/v1/reader/recommendations/impressions/*`, `/api/v1/reader/sessions*` | `reader-bff-service:8101` | publicação, capítulos, recursos, impressões e sessões de leitura |
 | `/api/v1/library/*`, `/api/v1/reader/plant` | `reader-state-service:8094` | compatibilidade legada, progresso e planta |
+
+No host público do BookRush, o roteador `catalog-editorial` tem prioridade 145
+e atende `/api/admin/books` mesmo quando a distribuição protegida está
+desabilitada. O roteador de relatórios tem prioridade 135. Se **Review Queue**
+mostrar **Fila indisponível**, confirme no Traefik que
+`GET /api/admin/books/review` chegou ao catálogo. Na aba **Submissões de
+autores**, a consulta é `GET /api/v1/publisher/review` e deve chegar ao
+publicador. Valide as duas requisições com a sessão de um operador após o
+deploy.
 
 Ao adicionar um microserviço, publique apenas a porta interna na rede Docker e
 acrescente uma rota e um serviço no provider de arquivo. Não publique a porta do
