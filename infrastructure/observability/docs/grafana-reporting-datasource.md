@@ -43,3 +43,12 @@ o valor fica vermelho. Livros e idiomas com menos de 5 leitores distintos são s
 - `business/content.json` (uid `bookrush-business-content`): PL-07 a PL-11, SO-01 a SO-05 e SO-07.
   Snapshots mostram só o último `collected_at`; contagens aninhadas não são somadas entre linhas.
 
+## Dashboards técnicos
+
+- `operations/operations.json` (uid `bookrush-operations`): visão técnica. Linha de estado no topo
+  (disponibilidade, 5xx, alertas, feeds vazios/erro/timeout de `bookrush_feed_requests_total`),
+  rotas com `$service` e top 10, 4xx e 5xx separados, dependências, feed, dados, pipelines e os
+  relatórios operacionais que o Prometheus não cobre, lidos por SQL do schema `reporting`.
+- `operations/diagnostics.json` (uid `bookrush-operations-diagnostics`): JVM, GC, threads,
+  p50/p99 por rota e custo do TSDB.
+
