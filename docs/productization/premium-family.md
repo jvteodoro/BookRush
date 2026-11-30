@@ -376,6 +376,9 @@ Cada membro é uma linha do painel de membros (`br-account-row`), separada por u
 sem cartão dentro de cartão. Os acessos são caixas de seleção com descrição, e os dados
 supervisionados ficam abaixo deles.
 
+As linhas de ações (`br-account-actions`) têm espaço entre botões e reservam margem para a
+sombra deslocada dos botões, para que botões em linhas quebradas não se sobreponham.
+
 Os carregamentos de dados supervisionados (`/api/v1/reader/supervision/{id}/history` e
 `/comments`) ficam fora do gate global de sessão: uma falha nesses dados mostra a mensagem da
 seção, sem recarregar a sessão nem remontar o leitor (o que devolvia o usuário ao início).
