@@ -298,7 +298,7 @@
     {
       "id": 7,
       "type": "stat",
-      "title": "Tempo médio de exposição (s)",
+      "title": "FD-03 Tempo médio de exposição (s)",
       "description": "Soma de dwell ÷ observações de dwell no período (FD-03).",
       "datasource": {
         "type": "postgres",

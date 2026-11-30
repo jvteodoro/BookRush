@@ -78,7 +78,7 @@
     {
       "id": 2,
       "type": "stat",
-      "title": "Disponibilidade dos alvos",
+      "title": "OP-01 Disponibilidade dos alvos",
       "description": "Porcentagem de alvos de scrape em up (serviços Java, Postgres, Redis, cAdvisor, node, Traefik, Keycloak).",
       "datasource": {
         "type": "prometheus",
@@ -198,7 +198,7 @@
     {
       "id": 4,
       "type": "stat",
-      "title": "Alertas ativos",
+      "title": "OP-12 Alertas ativos",
       "description": "Alertas em estado firing agora.",
       "datasource": {
         "type": "prometheus",
@@ -2062,6 +2062,250 @@
       "options": {
         "mode": "markdown",
         "content": "Painéis Prometheus mostram séries em tempo real. Painéis SQL leem o schema reporting e são atualizados pelas projeções (ver idade no topo). Diagnóstico de JVM, GC, threads e TSDB fica em **BookRush · Operações · Diagnóstico**."
+      }
+    },
+    {
+      "id": 53,
+      "type": "row",
+      "title": "Releases e rastreamento (OP-10, OP-11)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 188,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 54,
+      "type": "table",
+      "title": "OP-10 Releases e deploys",
+      "description": "Builds, deploys e rollbacks registrados pelo Jenkins. Versão e status por job.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 189,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT occurred_at AS time, job_name AS job, build_number AS build, event_type AS tipo, status, service_name AS serviço, image_digest AS digest FROM reporting.release_event WHERE $__timeFilter(occurred_at) ORDER BY occurred_at DESC LIMIT 100"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 55,
+      "type": "table",
+      "title": "OP-11 Rastreamento de dependências (Tempo)",
+      "description": "Traces lentos do BFF e das dependências, a partir do Tempo. Abra um trace para ver BFF → recomendação → analítica/comportamento e PostgreSQL.",
+      "datasource": {
+        "type": "tempo",
+        "uid": "bookrush-tempo"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 197,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "bookrush-tempo"
+          },
+          "queryType": "traceqlSearch",
+          "limit": 20,
+          "filters": [
+            {
+              "id": "duration",
+              "operator": ">",
+              "scope": "span",
+              "tag": "duration",
+              "value": "1s",
+              "valueType": "duration"
+            }
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 56,
+      "type": "row",
+      "title": "Dados e governança (DQ-03, DQ-04, DQ-06, DQ-08)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 205,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 57,
+      "type": "timeseries",
+      "title": "DQ-03 Atribuição por resultado",
+      "description": "Eventos correlacionados, orgânicos e inválidos por resultado, por dia.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 206,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT day::timestamp AS time, attribution_status AS status, sum(outcome_count) AS eventos FROM reporting.attribution_daily WHERE $__timeFilter(day) GROUP BY day, attribution_status ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 58,
+      "type": "table",
+      "title": "DQ-04 Reconciliação de impressões",
+      "description": "Ledger de impressões contra os fatos visíveis do comportamento: divergências e duplicidades.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 206,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT day AS dia, ledger_impression_count AS ledger, behavior_unique_impression_count AS comportamento_único, mismatched_impression_count AS divergências, duplicate_event_count AS duplicados FROM reporting.reconciliation_daily WHERE $__timeFilter(day) ORDER BY 1 DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 59,
+      "type": "table",
+      "title": "DQ-06 Schema e telemetria",
+      "description": "Versão de schema, versão do cliente e motivos de rejeição, com desconhecidos separados.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 214,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT event_type AS evento, schema_version AS schema, client_version AS cliente, reject_reason AS motivo_rejeição, sum(record_count) AS registros, sum(unknown_event_count) AS desconhecidos FROM reporting.event_schema_daily WHERE $__timeFilter(day) GROUP BY 1,2,3,4 ORDER BY registros DESC LIMIT 50"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 60,
+      "type": "table",
+      "title": "DQ-08 Auditoria de acesso a reporting",
+      "description": "Ações de leitura e exportação de reporting por dia. Sem conteúdo nem identidades nos logs.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 222,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT day AS dia, action AS ação, sum(event_count) AS eventos, max(unique_actors) AS atores_distintos FROM reporting.access_audit_daily WHERE $__timeFilter(day) GROUP BY day, action ORDER BY 1 DESC, 2"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
       }
     }
   ]
