@@ -23,6 +23,7 @@ if command -v python3 >/dev/null 2>&1; then
   python3 scripts/test-change-gate.py || fail 'regressões do change gate inválidas'
   python3 scripts/test-publishing-config.py || fail 'configuração da publicação inválida'
   python3 scripts/test-book-metadata-harness.py || fail 'diagnóstico/cleanup do E2E de metadados inválido'
+  python3 scripts/test-storage-harness.py || fail 'diagnóstico/cleanup do E2E de storage inválido'
 elif command -v docker >/dev/null 2>&1; then
   # O agente Jenkins tem Docker, mas não necessariamente Python. Envie apenas
   # os arquivos do teste por stdin: funciona também com daemon fora do agente,
