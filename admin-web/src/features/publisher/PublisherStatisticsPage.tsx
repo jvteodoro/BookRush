@@ -22,6 +22,9 @@ export function PublisherStatisticsPage() {
     queryKey: ["publisher-submissions"],
     queryFn: ({ signal }) => publisherApi.submissions(signal),
   });
+  const failureStatus = (
+    submissions.error as { response?: { status?: number } } | null
+  )?.response?.status;
   const books = submissions.data ?? [];
   const id = books.some((book) => book.id === selected)
     ? selected
@@ -41,17 +44,17 @@ export function PublisherStatisticsPage() {
           <p>Envie seus livros para revisão e acompanhe suas publicações.</p>
         </div>
       </PageHeader>
-      {submissions.isSuccess && (
-        <>
-          <PublishBookForm submissions={books} />
-        </>
-      )}
-      <PublisherReviewQueue books={books} />
+      <PublishBookForm submissions={books} />
+      <PublisherReviewQueue books={books} editorial={false} />
       {submissions.isPending ? (
         <p role="status">Carregando suas publicações…</p>
       ) : submissions.isError ? (
         <Notice role="alert">
-          Não foi possível carregar suas publicações.{" "}
+          {failureStatus === 401
+            ? "Sua sessão de autor expirou. Entre novamente para continuar."
+            : failureStatus === 403
+              ? "Sua conta não está autorizada como autora. Use sua conta de leitor para publicar."
+              : "Não foi possível carregar suas publicações."}{" "}
           <Button onClick={() => void submissions.refetch()}>
             Tentar novamente
           </Button>

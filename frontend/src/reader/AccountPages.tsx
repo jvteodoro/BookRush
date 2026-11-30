@@ -271,11 +271,11 @@ export function AccountPage({
         <Card className="br-account-panel">
           <h2>Desempenho das suas publicações</h2>
           <p className="br-muted">
-            Entre com a conta usada para publicar seus livros e acompanhe
-            impressões, aberturas, leituras e interações de cada publicação.
+            Use sua conta de leitor para enviar livros e acompanhar impressões,
+            aberturas, leituras e interações de cada publicação.
           </p>
           <ActionRow>
-            <Button onClick={() => window.location.assign("/admin/publisher")}>
+            <Button onClick={() => window.location.assign("/admin/author")}>
               Publicar e acompanhar meus livros
             </Button>
             <Button variant="ghost" onClick={() => onNavigate("feed")}>

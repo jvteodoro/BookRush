@@ -3,6 +3,8 @@ import { createBrowserRouter } from "react-router-dom";
 import type { ComponentType, LazyExoticComponent } from "react";
 import { Layout } from "../components/Layout";
 import { config } from "../lib/config";
+import { isAuthorEntry } from "../features/publisher/publisherEntry";
+import { PublisherAuthorLayout } from "../features/publisher/PublisherAuthorLayout";
 import { Dashboard } from "./Dashboard";
 
 const CatalogPage = lazy(() =>
@@ -51,6 +53,12 @@ const PublisherStatisticsPage = lazy(() =>
   })),
 );
 
+const PublisherEditorialPage = lazy(() =>
+  import("../features/publisher/PublisherEditorialPage").then((m) => ({
+    default: m.PublisherEditorialPage,
+  })),
+);
+
 function lazyElement(Page: LazyExoticComponent<ComponentType>) {
   return (
     <Suspense
@@ -67,30 +75,43 @@ function lazyElement(Page: LazyExoticComponent<ComponentType>) {
 
 export function createAdminRouter() {
   return createBrowserRouter(
-    [
-      {
-        path: "/",
-        element: <Layout />,
-        children: [
-          { index: true, element: <Dashboard /> },
-          { path: "catalog", element: lazyElement(CatalogPage) },
-          { path: "review", element: lazyElement(ReviewPage) },
-          { path: "analytics", element: lazyElement(AnalyticsPage) },
+    isAuthorEntry(window.location.pathname, config.basePath)
+      ? [
           {
-            path: "analytics/jobs/:jobId",
-            element: lazyElement(AnalyticsJobPage),
+            path: "/author",
+            element: <PublisherAuthorLayout />,
+            children: [
+              { index: true, element: lazyElement(PublisherStatisticsPage) },
+            ],
           },
+        ]
+      : [
           {
-            path: "analytics/jobs/:jobId/items/:itemId",
-            element: lazyElement(AnalyticsItemPage),
+            path: "/",
+            element: <Layout />,
+            children: [
+              { index: true, element: <Dashboard /> },
+              { path: "catalog", element: lazyElement(CatalogPage) },
+              { path: "review", element: lazyElement(ReviewPage) },
+              { path: "analytics", element: lazyElement(AnalyticsPage) },
+              {
+                path: "analytics/jobs/:jobId",
+                element: lazyElement(AnalyticsJobPage),
+              },
+              {
+                path: "analytics/jobs/:jobId/items/:itemId",
+                element: lazyElement(AnalyticsItemPage),
+              },
+              { path: "feed-lab", element: lazyElement(FeedLabPage) },
+              { path: "training", element: lazyElement(TrainingPage) },
+              {
+                path: "publisher",
+                element: lazyElement(PublisherEditorialPage),
+              },
+              { path: "operations", element: lazyElement(OperationsPage) },
+            ],
           },
-          { path: "feed-lab", element: lazyElement(FeedLabPage) },
-          { path: "training", element: lazyElement(TrainingPage) },
-          { path: "publisher", element: lazyElement(PublisherStatisticsPage) },
-          { path: "operations", element: lazyElement(OperationsPage) },
         ],
-      },
-    ],
     { basename: config.basePath.replace(/\/$/, "") || undefined },
   );
 }

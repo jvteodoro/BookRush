@@ -3,12 +3,19 @@ import { Notice } from "@bookrush/ui/Notice";
 import { Button } from "../../components/ui/Button";
 import { publishingApi, type Submission } from "./publisherMetrics";
 
-export function PublisherReviewQueue({ books }: { books: Submission[] }) {
+export function PublisherReviewQueue({
+  books,
+  editorial = true,
+}: {
+  books: Submission[];
+  editorial?: boolean;
+}) {
   const client = useQueryClient();
   const queue = useQuery({
     queryKey: ["publisher-editorial-review"],
     queryFn: publishingApi.reviewQueue,
     retry: false,
+    enabled: editorial,
   });
   const decision = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) =>
@@ -27,7 +34,22 @@ export function PublisherReviewQueue({ books }: { books: Submission[] }) {
   });
   return (
     <>
-      {Array.isArray(queue.data) && queue.data.length > 0 && (
+      {editorial && queue.isError && (
+        <Notice role="alert">
+          Não foi possível carregar a revisão editorial. Confira sua sessão e
+          tente novamente.{" "}
+          <Button onClick={() => void queue.refetch()}>
+            Atualizar revisão
+          </Button>
+        </Notice>
+      )}
+      {editorial &&
+        queue.isSuccess &&
+        Array.isArray(queue.data) &&
+        queue.data.length === 0 && (
+          <Notice>Nenhum livro aguardando revisão.</Notice>
+        )}
+      {editorial && Array.isArray(queue.data) && queue.data.length > 0 && (
         <section aria-label="Revisão editorial">
           <h2>Revisão editorial</h2>
           <p>

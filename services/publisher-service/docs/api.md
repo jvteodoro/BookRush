@@ -78,7 +78,11 @@ are mapped to `ROLE_*` authorities for operator-only workflow actions.
 
 ## Estatísticas dos meus livros
 
-A console oferece `/admin/publisher`, usando a sessão do realm `bookrush-platform` (audience `bookrush-ingestion`). O menu Publicador do leitor aponta para essa página; deve ser usada a conta que publicou os livros.
+A área de autor `/admin/author` usa o realm produto bookrush/client bookrush-web
+(audience account). O menu Publicador do leitor aponta para essa entrada; os
+livros pertencem ao issuer/subject da conta de leitor. `/admin/publisher` usa o
+realm editorial bookrush-platform para revisão e oferece um botão para a área de
+autor. Tokens editoriais recebem 403 nas rotas pessoais de autoria.
 
 `GET /api/v1/publisher/submissions/{id}/metrics?days=30` aceita 1–365 dias, incluindo hoje. Verifica `subject_key` e o vínculo aprovado em `published_work.publisher_subject_key`; um catalogBookId informado pelo usuário no rascunho nunca concede acesso. Outra conta recebe 404. Sem publicação confirmada retorna NOT_LINKED; sem atividade retorna AVAILABLE com items vazio; indisponibilidade retorna 503.
 
@@ -94,7 +98,7 @@ Nenhuma migration foi necessária: reutilizamos published_work e behavior.daily_
 
 ## Envio de livros próprios pela console
 
-`/admin/publisher` oferece criação de rascunho, retomada após recarregar a página,
+`/admin/author` oferece criação de rascunho, retomada após recarregar a página,
 seleção de EPUB/PDF, upload privado e envio para revisão. Arquivos vazios e
 extensões incompatíveis são recusados antes de reservar o upload. O MIME é
 normalizado pela extensão, inclusive quando o browser não informa `File.type`.

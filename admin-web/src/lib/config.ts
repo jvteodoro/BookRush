@@ -20,6 +20,17 @@ export const config = {
       "labsoft-admin-web",
     ),
   },
+  authorKeycloak: {
+    realm: envOr(import.meta.env.VITE_AUTHOR_KEYCLOAK_REALM, "bookrush"),
+    clientId: envOr(
+      import.meta.env.VITE_AUTHOR_KEYCLOAK_CLIENT_ID,
+      "bookrush-web",
+    ),
+  },
+  publicAppUrl: envOr(
+    import.meta.env.VITE_PUBLIC_APP_URL,
+    "https://bookrush.jteodoro.tec.br",
+  ),
   apis: {
     catalog: envOr(import.meta.env.VITE_CATALOG_API_URL, "/api"),
     ingestion: envOr(import.meta.env.VITE_INGESTION_API_URL, "/ingestion"),

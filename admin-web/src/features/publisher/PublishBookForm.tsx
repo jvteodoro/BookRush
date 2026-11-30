@@ -186,7 +186,7 @@ export function PublishBookForm({
               enviá-lo para revisão ou substituí-lo.
             </p>
           )}
-          <label>
+          <label className="publisher-publishing__rights">
             <input
               type="checkbox"
               checked={rights}
