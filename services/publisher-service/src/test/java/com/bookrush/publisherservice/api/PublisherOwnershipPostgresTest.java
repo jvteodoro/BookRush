@@ -53,7 +53,7 @@ class PublisherOwnershipPostgresTest {
     db.update("INSERT INTO publisher.membership(subject_key,status) VALUES (?,'ACTIVE')", owner.getName());
     var original = db.queryForMap("SELECT subject_key,created_at,updated_at FROM publisher.submission WHERE id=?", proven);
     var migrate = Flyway.configure().dataSource(source).schemas("publisher").load();
-    assertEquals(1, migrate.migrate().migrationsExecuted);
+    assertEquals(2, migrate.migrate().migrationsExecuted);
     assertEquals(0, migrate.migrate().migrationsExecuted);
     migrate.validate();
 
@@ -84,17 +84,20 @@ class PublisherOwnershipPostgresTest {
     denied(HttpStatus.NOT_FOUND, () -> ownership.resource(proven,
         new TechnicalIdentity(PublisherTestIdentity.EDITORIAL, owner.getName())));
     denied(HttpStatus.FORBIDDEN, () -> controller.get(proven, editor));
-    denied(HttpStatus.FORBIDDEN, () -> controller.create(new PublisherController.Submission("attempt", null, null, null),
+    denied(HttpStatus.FORBIDDEN, () -> controller.create(new PublisherController.Submission("attempt", null, null, null, null, null),
         editor, null));
     denied(HttpStatus.FORBIDDEN, () -> controller.review(owner));
     assertEquals("ACTIVE", ((Map<?, ?>) controller.membership(owner)).get("status"));
     assertEquals("PENDING", ((Map<?, ?>) controller.membership(outsider)).get("status"));
     assertEquals(1, count(db, "membership"));
     UUID id = (UUID) ((Map<?, ?>) tx.execute(status -> controller.create(
-        new PublisherController.Submission("authorized", null, null, null), owner, null))).get("id");
+        new PublisherController.Submission("authorized", null, null, null, " Test Author ", " Fiction "), owner, null))).get("id");
     verify(behavior).publish(eq("PUBLISHER_SUBMISSION_CREATED"), isNull(), anyMap(), isNull());
     clearInvocations(behavior);
-    assertEquals(id, ((Map<?, ?>) controller.get(id, owner)).get("id"));
+    var created = (Map<?, ?>) controller.get(id, owner);
+    assertEquals(id, created.get("id"));
+    assertEquals("Test Author", created.get("author_name"));
+    assertEquals("Fiction", created.get("category"));
     assertEquals(2, ((java.util.List<?>) controller.list(owner)).size());
 
     denied(HttpStatus.NOT_FOUND, () -> controller.get(id, outsider));
@@ -147,10 +150,10 @@ class PublisherOwnershipPostgresTest {
             new PublisherIngestionLinkController.LinkRequest(book, job, "ADMIN_UPLOAD", id.toString()))));
         done.get(5, TimeUnit.SECONDS);
         return null;
-      }).when(ingestion).process(eq(id), anyString(), anyString(), anyString(), anyString(), eq("a".repeat(64)));
+      }).when(ingestion).process(eq(id), anyString(), anyString(), anyString(), anyString(), eq("a".repeat(64)), any(), any());
       assertEquals("PROCESSING", ((Map<?, ?>) controller.submit(id, owner, null)).get("status"));
       controller.submit(id, owner, null);
-      verify(ingestion, times(1)).process(eq(id), anyString(), anyString(), anyString(), anyString(), eq("a".repeat(64)));
+      verify(ingestion, times(1)).process(eq(id), anyString(), anyString(), anyString(), anyString(), eq("a".repeat(64)), any(), any());
       denied(HttpStatus.CONFLICT, () -> tx.execute(status -> callback.link(id, "fixture-only",
           new PublisherIngestionLinkController.LinkRequest(UUID.randomUUID(), null, null, null))));
       assertEquals("bookrush-ingestion-legacy", db.queryForObject("SELECT linked_by_workload FROM publisher.submission WHERE id=?", String.class, id));
@@ -221,7 +224,7 @@ class PublisherOwnershipPostgresTest {
   void installsOnEmptyPostgres() {
     var source = source("TEST_DATABASE_CLEAN_URL");
     var flyway = Flyway.configure().dataSource(source).schemas("publisher").load();
-    assertEquals(8, flyway.migrate().migrationsExecuted);
+    assertEquals(9, flyway.migrate().migrationsExecuted);
     flyway.validate();
     assertEquals(0, flyway.migrate().migrationsExecuted);
   }

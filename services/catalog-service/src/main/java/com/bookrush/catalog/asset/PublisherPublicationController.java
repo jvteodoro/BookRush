@@ -65,7 +65,7 @@ public class PublisherPublicationController {
         WHERE NOT EXISTS (SELECT 1 FROM catalog.rights_decision WHERE asset_id=? AND policy_code='PUBLISHER_EDITORIAL_APPROVAL' AND distribution_status='APPROVED')
         """, UUID.randomUUID(), assetId, "publisher-review:" + command.reviewId(), command.reviewer(), assetId);
     assets.approve(bookId, assetId);
-    books.approve(bookId, () -> command.reviewer());
+    books.activate(bookId, () -> command.reviewer());
     return Map.of("bookId", bookId, "assetId", assetId, "status", "PUBLISHED");
   }
 }

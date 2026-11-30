@@ -23,6 +23,12 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/admin/books")
 public class BookReviewController {
   private static final int MAX_PAGE_SIZE = 100;
+  private static final String PUBLISHER_SUBMISSION = """
+      EXISTS (SELECT 1 FROM catalog.external_identifier i
+              JOIN catalog.edition e ON e.id=i.edition_id
+              JOIN catalog.source s ON s.id=i.source_id AND s.code='ADMIN_UPLOAD'
+              WHERE i.identifier_type='PUBLISHER_SUBMISSION' AND e.book_id=b.id)
+      """;
   private final JdbcTemplate jdbc;
 
   public BookReviewController(JdbcTemplate jdbc) {
@@ -53,8 +59,9 @@ public class BookReviewController {
     int offset = Math.multiplyExact(page, size);
     String listSql = String.format(
         "SELECT id, canonical_title, original_title, original_language, "
-            + "first_publication_year, description, status, updated_at "
-            + "FROM catalog.book WHERE %s ORDER BY %s %s, id LIMIT ? OFFSET ?",
+            + "first_publication_year, description, status, updated_at, "
+            + PUBLISHER_SUBMISSION + " AS publisher_submission "
+            + "FROM catalog.book b WHERE %s ORDER BY %s %s, id LIMIT ? OFFSET ?",
         predicate, orderColumn(sort), orderDirection(direction));
     List<BookReview> items =
         jdbc.query(
@@ -69,6 +76,7 @@ public class BookReviewController {
                     rs.getString("description"),
                     rs.getString("status"),
                     toInstant(rs.getObject("updated_at", OffsetDateTime.class)),
+                    rs.getBoolean("publisher_submission"),
                     assets(rs.getObject("id", UUID.class))),
             search,
             pattern,
@@ -132,6 +140,16 @@ public class BookReviewController {
   @ResponseStatus(HttpStatus.NO_CONTENT)
   @Transactional
   public void approve(@PathVariable UUID bookId, Principal principal) {
+    if (Boolean.TRUE.equals(jdbc.queryForObject(
+        "SELECT EXISTS (SELECT 1 FROM catalog.book b WHERE b.id=? AND " + PUBLISHER_SUBMISSION + ")",
+        Boolean.class, bookId))) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "Approve this book in the publisher editorial queue");
+    }
+    activate(bookId, principal);
+  }
+
+  @Transactional
+  public void activate(UUID bookId, Principal principal) {
     int changed =
         jdbc.update(
             "UPDATE catalog.book SET status='ACTIVE' WHERE id=? AND status='REVIEW_REQUIRED'",
@@ -267,6 +285,7 @@ public class BookReviewController {
       String description,
       String status,
       Instant updatedAt,
+      boolean publisherSubmission,
       List<ReviewAsset> assets) {}
 
   public record ReviewAsset(

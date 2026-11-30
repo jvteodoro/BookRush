@@ -54,6 +54,13 @@ Uma execução de ingestão pode carregar `publisherSubmissionId` nos parâmetro
 do comando. A submissão passa a `PROCESSING` e as consultas expõem também
 `ingestion_job_id` e `linked_at`.
 
+## Autor e categoria
+
+Ao criar um rascunho, o publicador pode enviar `authorName` (até 200
+caracteres) e `category` (até 120). A ingestão encaminha o crédito de autor
+e registra a categoria no esquema `PUBLISHER` do catálogo. Rascunhos existentes
+continuam válidos com os campos vazios.
+
 ## Membership e revisão
 
 Na console administrativa, abra **Review Queue → Submissões de autores**.

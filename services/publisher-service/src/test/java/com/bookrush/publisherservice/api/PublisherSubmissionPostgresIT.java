@@ -33,7 +33,7 @@ class PublisherSubmissionPostgresIT {
     String owner = "publisher-" + UUID.randomUUID();
     var request = new MockHttpServletRequest();
     var tx=new org.springframework.transaction.support.TransactionTemplate(new org.springframework.jdbc.datasource.DataSourceTransactionManager(dataSource));
-    var draft = (Map<?, ?>) tx.execute(status -> controller.create(new PublisherController.Submission("Own book", null, null, null), PublisherTestIdentity.author(owner), request));
+    var draft = (Map<?, ?>) tx.execute(status -> controller.create(new PublisherController.Submission("Own book", null, null, null, null, null), PublisherTestIdentity.author(owner), request));
     UUID id = (UUID) draft.get("id"), uploadId = UUID.randomUUID();
     try {
       assertEquals(409, assertThrows(ResponseStatusException.class,
@@ -45,15 +45,15 @@ class PublisherSubmissionPostgresIT {
       when(s3.headObject(any(HeadObjectRequest.class))).thenReturn(HeadObjectResponse.builder().contentLength(42L).build());
       uploads.finalizeUpload(id, uploadId, Map.of("sha256", "a".repeat(64)), PublisherTestIdentity.author(owner));
       assertEquals("UPLOADED", jdbc.queryForObject("SELECT status FROM publisher.submission WHERE id=?", String.class, id));
-      doThrow(new IllegalStateException("fixture failure")).when(ingestion).process(any(), any(), any(), any(), any(), any());
+      doThrow(new IllegalStateException("fixture failure")).when(ingestion).process(any(), any(), any(), any(), any(), any(), any(), any());
       assertEquals(503, assertThrows(ResponseStatusException.class,
           () -> controller.submit(id, PublisherTestIdentity.author(owner), request)).getStatusCode().value());
       assertEquals("UPLOADED", jdbc.queryForObject("SELECT status FROM publisher.submission WHERE id=?", String.class, id));
-      doNothing().when(ingestion).process(any(), any(), any(), any(), any(), any());
+      doNothing().when(ingestion).process(any(), any(), any(), any(), any(), any(), any(), any());
       assertEquals("PROCESSING", ((Map<?, ?>) controller.submit(id, PublisherTestIdentity.author(owner), request)).get("status"));
       assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM publisher.publication_review WHERE submission_id=? AND status='PENDING'", Integer.class, id));
       controller.submit(id, PublisherTestIdentity.author(owner), request);
-      verify(ingestion, times(2)).process(eq(id), any(), any(), any(), any(), any());
+      verify(ingestion, times(2)).process(eq(id), any(), any(), any(), any(), any(), any(), any());
       assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM publisher.publication_review WHERE submission_id=?", Integer.class, id));
       assertEquals(409, assertThrows(ResponseStatusException.class,
           () -> uploads.request(id, Map.of("filename", "new.pdf", "contentType", "application/pdf"), PublisherTestIdentity.author(owner))).getStatusCode().value());
@@ -63,13 +63,13 @@ class PublisherSubmissionPostgresIT {
       doAnswer(invocation -> {
         jdbc.update("UPDATE publisher.submission SET status='PROCESSING' WHERE id=?", id);
         throw new IllegalStateException("fixture lost response after callback");
-      }).when(ingestion).process(any(), any(), any(), any(), any(), any());
+      }).when(ingestion).process(any(), any(), any(), any(), any(), any(), any(), any());
       assertEquals(503, assertThrows(ResponseStatusException.class,
           () -> controller.submit(id, PublisherTestIdentity.author(owner), request)).getStatusCode().value());
       assertEquals("PROCESSING", jdbc.queryForObject("SELECT status FROM publisher.submission WHERE id=?", String.class, id));
       controller.submit(id, PublisherTestIdentity.author(owner), request);
       assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM publisher.publication_review WHERE submission_id=?", Integer.class, id));
-      verify(ingestion, times(3)).process(eq(id), any(), any(), any(), any(), any());
+      verify(ingestion, times(3)).process(eq(id), any(), any(), any(), any(), any(), any(), any());
       flyway.validate();
     } finally {
       jdbc.update("DELETE FROM publisher.publication_review WHERE submission_id=?", id);

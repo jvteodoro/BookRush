@@ -67,12 +67,25 @@ export function publicationFileType(file: Pick<File, "name" | "size">): string {
 }
 
 export const publishingApi = {
-  async create(title: string): Promise<Submission> {
+  async create({
+    title,
+    authorName,
+    category,
+  }: {
+    title: string;
+    authorName: string;
+    category: string;
+  }): Promise<Submission> {
     const value = title.trim();
     if (!value || value.length > 300)
       throw new Error("Informe um título com até 300 caracteres.");
-    return (await http.post("/api/v1/publisher/submissions", { title: value }))
-      .data;
+    return (
+      await http.post("/api/v1/publisher/submissions", {
+        title: value,
+        authorName: authorName.trim() || undefined,
+        category: category.trim() || undefined,
+      })
+    ).data;
   },
   async upload(id: string, file: File): Promise<void> {
     const contentType = publicationFileType(file);

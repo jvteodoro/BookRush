@@ -58,6 +58,7 @@ export type ReviewAsset = {
 };
 export type ReviewBook = {
   id: string;
+  publisherSubmission?: boolean;
   canonicalTitle?: string;
   originalTitle?: string;
   originalLanguage?: string;
