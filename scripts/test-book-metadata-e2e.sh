@@ -129,7 +129,7 @@ networks:
 YAML
 docker compose --project-name "$network" --env-file .env.example \
   -f "$work_dir/gateway.compose.yaml" -f infrastructure/jenkins/deploy-images.compose.yaml \
-  create --no-build --pull never reverse-proxy >/dev/null
+  create --no-build --pull missing reverse-proxy >/dev/null
 sed 's@ || PathPrefix(`/api/v1/reader/library/`)@@' infrastructure/traefik/dynamic.yaml > "$work_dir/stale-routes.yaml"
 docker cp "$work_dir/stale-routes.yaml" "$gateway:/dynamic.yaml" >/dev/null
 docker start "$gateway" >/dev/null
