@@ -36,6 +36,8 @@ SECRETS = {
     "bookrush-grafana": "GRAFANA_OIDC_CLIENT_SECRET",
 }
 
+GRAFANA_PUBLIC_ORIGIN = "https://grafana-bookrush.jteodoro.tec.br"
+
 
 def add_reader_state_workload(source: pathlib.Path, realm: dict) -> None:
     # Product access for reader-state is part of the product: provisioned by default.
@@ -259,12 +261,13 @@ def main() -> int:
             add_age_facts_workload(source, data)
         for client in data.get("clients", []):
             if client.get("clientId") == "bookrush-grafana":
-                redirect_uri = os.environ.get("GRAFANA_OIDC_REDIRECT_URI", "")
-                web_origin = os.environ.get("GRAFANA_OIDC_WEB_ORIGIN", "")
-                if redirect_uri:
-                    client["redirectUris"] = [redirect_uri]
-                if web_origin:
-                    client["webOrigins"] = [web_origin]
+                # Public Grafana host, versioned with Traefik and the observability Jenkins job.
+                # Environments that run elsewhere override it with the variables below.
+                redirect_uri = os.environ.get(
+                    "GRAFANA_OIDC_REDIRECT_URI", f"{GRAFANA_PUBLIC_ORIGIN}/login/generic_oauth")
+                web_origin = os.environ.get("GRAFANA_OIDC_WEB_ORIGIN", GRAFANA_PUBLIC_ORIGIN)
+                client["redirectUris"] = [redirect_uri]
+                client["webOrigins"] = [web_origin]
             env_name = SECRETS.get(client.get("clientId"))
             if not env_name:
                 continue
