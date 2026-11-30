@@ -44,9 +44,9 @@ export function PublisherStatisticsPage() {
       {submissions.isSuccess && (
         <>
           <PublishBookForm submissions={books} />
-          <PublisherReviewQueue books={books} />
         </>
       )}
+      <PublisherReviewQueue books={books} />
       {submissions.isPending ? (
         <p role="status">Carregando suas publicações…</p>
       ) : submissions.isError ? (

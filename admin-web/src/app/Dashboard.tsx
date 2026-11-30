@@ -1,6 +1,7 @@
 import { PageHeader } from "@bookrush/ui/PageHeader";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, BarChart3, BookOpen, FlaskConical } from "lucide-react";
+import { config } from "../lib/config";
 import { Link } from "react-router-dom";
 import { services } from "../lib/services";
 import { Card } from "../components/ui/Card";
@@ -70,6 +71,18 @@ export function Dashboard() {
           </div>
           <ArrowUpRight />
         </Link>
+        <a
+          href={`${config.observability.grafanaUrl}${config.observability.businessPath}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          <span>04</span>
+          <div>
+            <strong>Abrir dashboards no Grafana</strong>
+            <p>Indicadores de negócio e de operação ficam no Grafana.</p>
+          </div>
+          <ArrowUpRight />
+        </a>
       </div>
     </section>
   );

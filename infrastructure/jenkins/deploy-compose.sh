@@ -1,5 +1,13 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [[ "${DEPLOY_ENVIRONMENT:-production}" == demo ]]; then
+  exec bash "${script_dir}/deploy-demo.sh"
+fi
+[[ "${DEPLOY_ENVIRONMENT:-production}" == production ]] || {
+  echo 'DEPLOY_ENVIRONMENT deve ser demo ou production.' >&2
+  exit 2
+}
 : "${BACKEND_IMAGE:?Imagem backend ausente}"
 : "${FRONTEND_IMAGE:?Imagem frontend ausente}"
 : "${INGESTION_IMAGE:?Imagem ingestion ausente}"
@@ -11,11 +19,10 @@ export FEED_PERSONALIZED_MODE="${FEED_PERSONALIZED_MODE:-ON}"
 mode_env_file="$(mktemp /tmp/bookrush-deploy-mode.XXXXXX)"
 trap 'rm -f "$mode_env_file"' EXIT
 printf 'FEED_PERSONALIZED_MODE=%s\n' "$FEED_PERSONALIZED_MODE" > "$mode_env_file"
-script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_dir="$(cd "${script_dir}/../.." && pwd)"
 # Pass versioned routes through the container configuration. A workspace bind
 # mount would resolve on the Docker host and could point at another checkout.
-BOOKRUSH_TRAEFIK_DYNAMIC_CONFIG="$(cat "${repo_dir}/infrastructure/traefik/dynamic.yaml")"
+BOOKRUSH_TRAEFIK_DYNAMIC_CONFIG="$(python3 "${repo_dir}/scripts/render-traefik-config.py" "${repo_dir}/infrastructure/traefik/dynamic.yaml")"
 export BOOKRUSH_TRAEFIK_DYNAMIC_CONFIG
 
 # Uma definição antiga do job pode não conhecer os serviços adicionados pela
@@ -67,7 +74,7 @@ fi
 : "${ADMIN_SERVICE_IMAGE:?Imagem admin-service ausente}"
 : "${ADMIN_WEB_IMAGE:?Imagem admin-web ausente}"
 : "${BEHAVIOR_IMAGE:?Imagem behavior ausente}"
-compose=(docker compose --project-name bookrush -f /opt/bookrush/compose.yaml -f "${script_dir}/deploy-images.compose.yaml" --env-file /run/bookrush.env --env-file "$mode_env_file" --profile auth)
+compose=(docker compose --project-name bookrush -f "$repo_dir/infrastructure/compose.yaml" -f "${script_dir}/deploy-images.compose.yaml" --env-file /run/bookrush.env --env-file "$mode_env_file" --profile auth)
 if [[ "${ANALYTICS_GPU:-false}" == "true" ]]; then
   compose+=( -f "${script_dir}/../compose.analytics-gpu.yaml" )
   export ANALYTICS_NLI_ENABLED=true
@@ -107,9 +114,9 @@ fi
 # Não inicie uma recriação parcial se a pipeline não entregou todas as imagens.
 # Este preflight também detecta builds feitos em um daemon diferente do deploy.
 missing_images=false
-for variable in BACKEND_IMAGE FRONTEND_IMAGE INGESTION_IMAGE ANALYTICS_IMAGE ANALYTICS_RUNTIME_IMAGE BEHAVIOR_IMAGE RECOMMENDATION_IMAGE READER_BFF_IMAGE READER_STATE_IMAGE READER_PROFILE_IMAGE SOCIAL_IMAGE ADMIN_SERVICE_IMAGE ADMIN_WEB_IMAGE PUBLISHER_IMAGE; do
-  if ! docker image inspect "${!variable}" >/dev/null 2>&1; then
-    echo "Imagem de deploy ausente no daemon: $variable=${!variable}. Verifique a etapa Imagens e o daemon Docker do agente." >&2
+for variable in FAMILY_IMAGE SUBSCRIPTION_IMAGE PUBLISHER_IMAGE BOOK_CONTENT_IMAGE KEYCLOAK_IMAGE BACKEND_IMAGE FRONTEND_IMAGE INGESTION_IMAGE ANALYTICS_IMAGE ANALYTICS_RUNTIME_IMAGE BEHAVIOR_IMAGE RECOMMENDATION_IMAGE READER_BFF_IMAGE READER_STATE_IMAGE READER_PROFILE_IMAGE SOCIAL_IMAGE ADMIN_SERVICE_IMAGE ADMIN_WEB_IMAGE; do
+  if ! docker image inspect "${!variable:-}" >/dev/null 2>&1; then
+    echo "Imagem de deploy ausente no daemon: $variable=${!variable:-ausente}. Verifique a etapa Imagens e o daemon Docker do agente." >&2
     missing_images=true
   fi
 done
@@ -152,7 +159,17 @@ diagnose() {
     fi
   done
 }
-compose_services=(reverse-proxy catalog-service book-ingestion-service book-content-service book-analytics-runtime book-analytics-service behavior-service recommendation-service reader-bff-service reader-state-service reader-profile-service social-service publisher-service admin-service admin-web frontend)
+premium_services=(book-content-service publisher-service subscription-service family-service)
+declare -A previous_premium_images=()
+rollback_services=(reverse-proxy catalog-service book-ingestion-service book-analytics-runtime book-analytics-service behavior-service recommendation-service reader-bff-service reader-state-service reader-profile-service social-service admin-service admin-web frontend)
+for service in "${premium_services[@]}"; do
+  image="$(docker inspect --format '{{.Config.Image}}' "bookrush-$service-1" 2>/dev/null || true)"
+  if [[ -n "$image" ]]; then
+    previous_premium_images["$service"]="$image"
+    rollback_services+=("$service")
+  fi
+done
+compose_services=(subscription-service family-service publisher-service reverse-proxy catalog-service book-ingestion-service book-content-service book-analytics-runtime book-analytics-service behavior-service recommendation-service reader-bff-service reader-state-service reader-profile-service social-service admin-service admin-web frontend)
 report_release_events() {
   local event_type="$1" status="$2" use_previous="${3:-false}"
   [[ -n "${JENKINS_RELEASE_REPORTING_CLIENT_SECRET:-}" ]] || return 0
@@ -281,6 +298,58 @@ KEYCLOAK_ADMIN_CLIENT_SECRET="${live_admin_client_secret:-$configured_admin_clie
 BEHAVIOR_S2S_CLIENT_SECRET="${live_behavior_s2s_client_secret:-$configured_behavior_s2s_client_secret}"
 FEED_EXCERPTS_CLIENT_SECRET="${live_analytics_s2s_client_secret:-$configured_analytics_s2s_client_secret}"
 FEED_ANALYTICS_RANKING_CLIENT_SECRET="$FEED_EXCERPTS_CLIENT_SECRET"
+
+# Reader BFF supervision client: the live secret wins, so this deploy and the
+# Keycloak client always agree after reconcile (the agent generates it on a new
+# environment). The configured value is only a fallback when admin access is missing.
+live_reader_bff_supervision_secret=""
+configured_reader_bff_supervision_secret="${READER_BFF_SUPERVISION_CLIENT_SECRET:-}"
+if [[ -z "$configured_reader_bff_supervision_secret" ]]; then
+  configured_reader_bff_supervision_secret="$(awk -F= '$1 == "READER_BFF_SUPERVISION_CLIENT_SECRET" {sub(/^[^=]*=/, ""); print; exit}' /run/bookrush.env 2>/dev/null || true)"
+fi
+if [[ -n "$keycloak_admin_password" && "${KEYCLOAK_READING_SUPERVISION_ENABLED:-true}" == true ]]; then
+  live_reader_bff_supervision_secret="$(docker run --rm -i --network bookrush_bookrush \
+    -e KEYCLOAK_URL=http://keycloak:8080 \
+    -e KEYCLOAK_REALM=bookrush-platform \
+    -e KEYCLOAK_CLIENT_ID=bookrush-reader-bff-supervision-s2s \
+    -e KEYCLOAK_USER="$keycloak_admin_user" \
+    -e KEYCLOAK_PASSWORD="$keycloak_admin_password" \
+    python:3.12-slim python3 - < "$repo_dir/infrastructure/keycloak/read-client-secret.py" 2>/dev/null || true)"
+fi
+READER_BFF_SUPERVISION_CLIENT_SECRET="${live_reader_bff_supervision_secret:-$configured_reader_bff_supervision_secret}"
+export READER_BFF_SUPERVISION_CLIENT_SECRET
+
+# Product access clients of reader-state and social: same rule as the reader BFF.
+# The live Keycloak secret wins; the configured value is only a fallback.
+live_reader_state_product_access_secret=""
+live_social_product_access_secret=""
+configured_reader_state_product_access_secret="${READER_STATE_PRODUCT_ACCESS_CLIENT_SECRET:-}"
+if [[ -z "$configured_reader_state_product_access_secret" ]]; then
+  configured_reader_state_product_access_secret="$(awk -F= '$1 == "READER_STATE_PRODUCT_ACCESS_CLIENT_SECRET" {sub(/^[^=]*=/, ""); print; exit}' /run/bookrush.env 2>/dev/null || true)"
+fi
+configured_social_product_access_secret="${SOCIAL_PRODUCT_ACCESS_CLIENT_SECRET:-}"
+if [[ -z "$configured_social_product_access_secret" ]]; then
+  configured_social_product_access_secret="$(awk -F= '$1 == "SOCIAL_PRODUCT_ACCESS_CLIENT_SECRET" {sub(/^[^=]*=/, ""); print; exit}' /run/bookrush.env 2>/dev/null || true)"
+fi
+if [[ -n "$keycloak_admin_password" ]]; then
+  live_reader_state_product_access_secret="$(docker run --rm -i --network bookrush_bookrush \
+    -e KEYCLOAK_URL=http://keycloak:8080 \
+    -e KEYCLOAK_REALM=bookrush-platform \
+    -e KEYCLOAK_CLIENT_ID=bookrush-reader-state-s2s \
+    -e KEYCLOAK_USER="$keycloak_admin_user" \
+    -e KEYCLOAK_PASSWORD="$keycloak_admin_password" \
+    python:3.12-slim python3 - < "$repo_dir/infrastructure/keycloak/read-client-secret.py" 2>/dev/null || true)"
+  live_social_product_access_secret="$(docker run --rm -i --network bookrush_bookrush \
+    -e KEYCLOAK_URL=http://keycloak:8080 \
+    -e KEYCLOAK_REALM=bookrush-platform \
+    -e KEYCLOAK_CLIENT_ID=bookrush-social-product-access-s2s \
+    -e KEYCLOAK_USER="$keycloak_admin_user" \
+    -e KEYCLOAK_PASSWORD="$keycloak_admin_password" \
+    python:3.12-slim python3 - < "$repo_dir/infrastructure/keycloak/read-client-secret.py" 2>/dev/null || true)"
+fi
+READER_STATE_PRODUCT_ACCESS_CLIENT_SECRET="${live_reader_state_product_access_secret:-$configured_reader_state_product_access_secret}"
+SOCIAL_PRODUCT_ACCESS_CLIENT_SECRET="${live_social_product_access_secret:-$configured_social_product_access_secret}"
+export READER_STATE_PRODUCT_ACCESS_CLIENT_SECRET SOCIAL_PRODUCT_ACCESS_CLIENT_SECRET
 if [[ "${FEED_PERSONALIZED_MODE:-ON}" == ON && -z "$BEHAVIOR_S2S_CLIENT_SECRET" ]]; then
   echo 'Não foi possível resolver o segredo vigente do cliente S2S do behavior-service.' >&2
   exit 1
@@ -412,8 +481,13 @@ rollback() {
     BOOKRUSH_TRAEFIK_DYNAMIC_CONFIG="$old_gateway_config"
     export BOOKRUSH_TRAEFIK_DYNAMIC_CONFIG
   fi
-  if [[ -n "$old_backend" && -n "$old_frontend" && -n "$old_ingestion" && -n "$old_analytics" && -n "$old_analytics_runtime" && -n "$old_behavior" && -n "$old_recommendation" && -n "$old_reader_bff" && -n "$old_reader_state" && -n "$old_reader_profile" && -n "$old_social" && -n "$old_admin_service" && -n "$old_admin_web" && -n "$old_publisher" ]]; then
-    BACKEND_IMAGE="$old_backend" FRONTEND_IMAGE="$old_frontend" INGESTION_IMAGE="$old_ingestion" ANALYTICS_IMAGE="$old_analytics" ANALYTICS_RUNTIME_IMAGE="$old_analytics_runtime" BEHAVIOR_IMAGE="$old_behavior" RECOMMENDATION_IMAGE="$old_recommendation" READER_BFF_IMAGE="$old_reader_bff" READER_STATE_IMAGE="$old_reader_state" READER_PROFILE_IMAGE="$old_reader_profile" SOCIAL_IMAGE="$old_social" ADMIN_SERVICE_IMAGE="$old_admin_service" ADMIN_WEB_IMAGE="$old_admin_web" PUBLISHER_IMAGE="$old_publisher" "${compose[@]}" up -d --no-build --no-deps --force-recreate --wait --wait-timeout 180 "${compose_services[@]}" || return $?
+  if [[ -n "$old_backend" && -n "$old_frontend" && -n "$old_ingestion" && -n "$old_analytics" && -n "$old_analytics_runtime" && -n "$old_behavior" && -n "$old_recommendation" && -n "$old_reader_bff" && -n "$old_reader_state" && -n "$old_reader_profile" && -n "$old_social" && -n "$old_admin_service" && -n "$old_admin_web" ]]; then
+    for service in "${premium_services[@]}"; do
+      if [[ -z "${previous_premium_images[$service]:-}" ]]; then
+        "${compose[@]}" stop "$service" || return $?
+      fi
+    done
+    FAMILY_IMAGE="${previous_premium_images[family-service]:-$FAMILY_IMAGE}" SUBSCRIPTION_IMAGE="${previous_premium_images[subscription-service]:-$SUBSCRIPTION_IMAGE}" PUBLISHER_IMAGE="${previous_premium_images[publisher-service]:-$PUBLISHER_IMAGE}" BOOK_CONTENT_IMAGE="${previous_premium_images[book-content-service]:-$BOOK_CONTENT_IMAGE}" BACKEND_IMAGE="$old_backend" FRONTEND_IMAGE="$old_frontend" INGESTION_IMAGE="$old_ingestion" ANALYTICS_IMAGE="$old_analytics" ANALYTICS_RUNTIME_IMAGE="$old_analytics_runtime" BEHAVIOR_IMAGE="$old_behavior" RECOMMENDATION_IMAGE="$old_recommendation" READER_BFF_IMAGE="$old_reader_bff" READER_STATE_IMAGE="$old_reader_state" READER_PROFILE_IMAGE="$old_reader_profile" SOCIAL_IMAGE="$old_social" ADMIN_SERVICE_IMAGE="$old_admin_service" ADMIN_WEB_IMAGE="$old_admin_web" "${compose[@]}" up -d --no-build --no-deps --force-recreate --wait --wait-timeout 180 "${rollback_services[@]}" || return $?
     rollback_status=SUCCESS
   elif [[ -n "$old_backend" && -n "$old_frontend" ]]; then
     BACKEND_IMAGE="$old_backend" FRONTEND_IMAGE="$old_frontend" "${compose[@]}" up -d --no-build --no-deps --force-recreate --wait --wait-timeout 180 reverse-proxy catalog-service frontend || return $?

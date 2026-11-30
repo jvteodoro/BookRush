@@ -591,6 +591,104 @@ A credencial configurada é preservada; se ausente, o deploy a gera num arquivo
 configuração para ambos os serviços. URLs de storage seguem privadas/assinadas.
 
 Instalações antigas fixadas em main precisam de reconciliação da definição SCM,
-via init atualizado ou `reconcile-publishing-pipeline.groovy` na Script Console,
-antes de executar `BRANCH=feature/book-publishing`. Confirme SHA e etapas de
+via revisão operacional do init ou `reconcile-publishing-pipeline.groovy` na
+Script Console, que fixa a definição confiável em main após o merge. BRANCH
+continua escolhendo o checkout construído. Confirme SHA e etapas de
 publisher no log. Não remova jobs, usuários ou o volume Jenkins para isso.
+# Demonstração Premium/Família em uma execução
+
+O job `bookrush-deploy` está provisionado para carregar o `Jenkinsfile` da
+branch `feature/premium-family`; o parâmetro `BRANCH` escolhe o checkout que
+será construído e publicado. O pin do script da pipeline é intencional e deve
+ser alterado somente junto da revisão operacional aprovada. Não use wildcard de
+branch para o script que recebe credentials.
+
+O Jenkins precisa estar iniciado com o profile `ci`. Com
+`DEMO_ENV_CREDENTIAL_ID` vazio, o job gera segredos sintéticos na primeira
+execução e os preserva no volume protegido do Jenkins. Para uma demo que já
+usa uma credential própria, informe o ID da **Secret file** existente.
+Os nomes obrigatórios são:
+
+```text
+POSTGRES_PASSWORD
+STORAGE_ACCESS_KEY
+STORAGE_SECRET_KEY
+ASSET_ADMIN_TOKEN
+KEYCLOAK_CONFIG_CLI_ADMIN_PASSWORD
+INGESTION_ADMIN_CLIENT_SECRET
+CATALOG_PRODUCT_ACCESS_CLIENT_SECRET
+BOOK_CONTENT_PRODUCT_ACCESS_CLIENT_SECRET
+READER_STATE_PRODUCT_ACCESS_CLIENT_SECRET
+READER_PROFILE_PRODUCT_ACCESS_CLIENT_SECRET
+SOCIAL_PRODUCT_ACCESS_CLIENT_SECRET
+BEHAVIOR_PRODUCT_ACCESS_CLIENT_SECRET
+BEHAVIOR_OPERATIONS_CLIENT_SECRET
+READER_BFF_SESSION_CLIENT_SECRET
+READER_BFF_SUPERVISION_CLIENT_SECRET
+SUBSCRIPTION_FAMILY_CLIENT_SECRET
+SUBSCRIPTION_BILLING_CLIENT_SECRET
+FAMILY_IDENTITY_CLIENT_SECRET
+FAMILY_SUPERVISION_ADMIN_SECRET
+FAMILY_MEMBERSHIP_CLIENT_SECRET
+DEMO_ADULT_USERNAME
+DEMO_ADULT_PASSWORD
+DEMO_MINOR_USERNAME
+DEMO_MINOR_PASSWORD
+```
+
+O `KEYCLOAK_ADMIN_PASSWORD` usa o mesmo valor de
+`KEYCLOAK_CONFIG_CLI_ADMIN_PASSWORD`. Mantenha a credential estável entre
+execuções porque o Keycloak e os bancos da demo são persistentes. As contas
+sintéticas não devem ser reutilizadas por pessoas reais. O reconciliador desliga
+cadastro público neste realm. A simulação parental só fica no Compose isolado,
+com endpoints técnicos fora do gateway.
+
+Execute **Build with Parameters** com os seguintes valores.
+
+| Parâmetro | Valor para demonstração |
+| --- | --- |
+| `BRANCH` | `feature/premium-family` |
+| `DEPLOY_TARGET` | `compose` |
+| `DEPLOY_ENVIRONMENT` | `demo` |
+| `DEPLOY` | `true` |
+| `REGISTRY` | vazio (imagens locais no daemon de deploy) |
+| `RUN_INFRA_CONTRACTS` | `true` |
+| `FEED_PERSONALIZED_MODE` | `ON` |
+| `RUN_GUTENBERG_IMPORT` | `false` |
+| `RUN_ANALYTICS_SAMPLE` | `false` |
+| `DEMO_ENV_CREDENTIAL_ID` | vazio na primeira instalação |
+
+O deploy demo usa o projeto Compose `bookrush-demo`, outro PostgreSQL/Keycloak,
+volumes próprios e portas `127.0.0.1:19080–19432`. Não publique esses serviços
+em interfaces externas. Em um host remoto, acesse a aplicação com túnel SSH:
+
+```bash
+ssh -L 19080:127.0.0.1:19080 -L 19088:127.0.0.1:19088 usuario@host-demo
+```
+
+Abra `http://localhost:19080`. O pipeline guarda `artifacts/premium-family-`
+`demo-release.json`, screenshots sem credenciais e backup PostgreSQL no volume
+`bookrush-demo_backups`. O rollback automático só troca imagens quando existe
+uma release anterior completa; na primeira instalação ou em incompatibilidade
+de schema, mantém o stack isolado para recuperação, sem apagar volumes nem
+reverter migrations destrutivamente.
+
+O ambiente não é uma URL pública. A publicação externa requer configurar
+DNS/TLS e um ingresso dedicado para a demo; não aponte os domínios de produção
+para as portas locais. A validação visual cobre OIDC de adulto gratuito e a
+sessão restrita de menor sintético. Fluxos comerciais/supervisão adicionais
+seguem cobertos pela suíte E2E integrada e por APIs; isso não significa que um
+dashboard parental completo esteja disponível.
+
+Para atualizar o ambiente de testes existente, use `DEPLOY_ENVIRONMENT=production`.
+O job inclui os overlays de subscription e family no projeto `bookrush` e
+verifica as credenciais de banco e S2S em `/run/bookrush.env` antes de
+reconciliar o Keycloak. Os gateways dos overlays não são iniciados.
+
+Família e Assinatura usam a rede `bookrush` dos serviços principais. Isso
+mantém acessíveis os nomes internos `postgres`, `keycloak` e
+`subscription-service` durante a implantação.
+
+Em produção, o smoke Premium/Família usa a credencial de teste existente
+`bookrush-product-e2e` para obter um JWT OIDC e consultar a assinatura,
+os entitlements, os convites e a sessão da conta de teste pelo gateway público.

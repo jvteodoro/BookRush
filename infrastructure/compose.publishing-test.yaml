@@ -94,6 +94,9 @@ services:
       <<: [*database, *storage]
       BOOKRUSH_SECURITY_ENABLED: "true"
       BOOKRUSH_SECURITY_ISSUER: http://publishing-fixture/issuer
+      BOOKRUSH_ADMIN_SECURITY_ISSUER: http://publishing-fixture/issuer
+      BOOKRUSH_PRODUCT_SECURITY_ISSUER: http://publishing-fixture/product
+      BOOKRUSH_PRODUCT_SECURITY_JWK_SET_URI: http://tests:8765/jwks
       BOOKRUSH_SECURITY_JWK_SET_URI: http://tests:8765/jwks
       BOOKRUSH_CORS_ALLOWED_ORIGINS: http://publisher.test
       PUBLISHER_STORAGE_ENABLED: "true"

@@ -52,10 +52,18 @@ pipeline {
             set -Eeuo pipefail
             set +x
             umask 077
+            # Reporting role values live in the protected application env, as the deploy reads them.
+            reporting_user="$(awk -F= '$1 == "OBS_GRAFANA_REPORTING_USER" {sub(/^[^=]*=/, ""); print; exit}' /run/bookrush.env)"
+            reporting_password="$(awk -F= '$1 == "OBS_GRAFANA_REPORTING_PASSWORD" {sub(/^[^=]*=/, ""); print; exit}' /run/bookrush.env)"
+            postgres_db="$(awk -F= '$1 == "POSTGRES_DB" {sub(/^[^=]*=/, ""); print; exit}' /run/bookrush.env)"
+            [[ -n "$reporting_user" && -n "$reporting_password" && -n "$postgres_db" ]] || { echo 'Variáveis do Grafana (reporting) ausentes no ambiente protegido.' >&2; exit 2; }
             env_file="$(mktemp /tmp/bookrush-observability-env.XXXXXX)"
             trap 'rm -f "$env_file"' EXIT
             printf '%s\\n' \\
               "OBS_GRAFANA_ADMIN_PASSWORD=$OBS_GRAFANA_ADMIN_PASSWORD" \\
+              "OBS_GRAFANA_REPORTING_USER=$reporting_user" \\
+              "OBS_GRAFANA_REPORTING_PASSWORD=$reporting_password" \\
+              "POSTGRES_DB=$postgres_db" \\
               "OBS_POSTGRES_EXPORTER_DATA_SOURCE_NAME=$OBS_POSTGRES_EXPORTER_DATA_SOURCE_NAME" \\
               "OBS_GRAFANA_OIDC_ENABLED=true" \\
               "OBS_GRAFANA_OIDC_CLIENT_ID=bookrush-grafana" \\

@@ -105,6 +105,7 @@ export const publishingApi = {
       `/api/v1/publisher/submissions/${encodeURIComponent(id)}/rights`,
       {
         rightType: "DISTRIBUTION",
+        claimsOwnRights: true,
         territory: "GLOBAL",
         evidenceReference:
           "Publisher explicitly affirmed distribution rights in the publishing portal",

@@ -92,7 +92,10 @@ The ingestion endpoint derives `identity_subject` from the authenticated
 principal and ignores identity fields supplied in the event body. For a
 validated product JWT, the stored key is the same opaque technical identity
 (`issuer` plus `sub`) used by recommendation-service; non-JWT principals keep
-their principal name for local and test adapters. Batches are limited to 100
+their principal name for local and test adapters. The token issuer is also
+stored in `identity_issuer`, so the reporting identity projection can
+deduplicate identities across platforms. Events ingested before this change
+keep a null `identity_issuer` and are not backfilled. Batches are limited to 100
 events and payloads to 16 KiB; retries remain idempotent through the unique
 `event_key` constraint. This prevents a browser from attributing an event to
 another user and keeps behavior signals joinable with personalized serving.
@@ -155,3 +158,26 @@ O resumo com supressão de amostras pequenas usa a rota separada
 Ela retorna métricas diárias e crescimento em 30 dias; oculta valores quando há
 menos de cinco leitores distintos com leitura no período aplicável. O cliente
 `PublisherBehaviorMetricsClient` usa essa rota.
+
+## Gate de produto e operações
+
+Com `COMMUNITY_PRODUCT_ACCESS_ENABLED=true`, ingestão de eventos e agregados
+próprios exigem `PRODUCT_USE:TELEMETRY`. A ingestão reavalia antes do lote,
+deriva a identidade do JWT com a chave histórica e rejeita campos de identidade
+enviados pelo cliente. A decisão negativa não escreve eventos, outbox ou rejeições.
+
+Agregados globais, dashboard, contagem e diagnóstico são operações do cliente
+de plataforma `bookrush-behavior-operations-s2s`, com audience `bookrush-behavior`
+e scope `bookrush.behavior.operations.read`. A reconstrução usa
+`bookrush.behavior.rebuild`. Os endpoints de recomendação e métricas de publisher
+mantêm seus escopos e audience específicos. O scraper Prometheus e os health
+checks mantêm suas políticas atuais.
+
+Provisione `bookrush-behavior-product-access-s2s` com
+`bookrush-behavior-product-access-s2s=PRODUCT_USE:TELEMETRY` na allowlist do
+avaliador. `KEYCLOAK_COMMUNITY_CLIENTS_ENABLED=true` inclui as credenciais
+de community no reconciliador. Use as variáveis de `.env.example`, configure
+HTTPS e valide os workloads antes de habilitar o gate.
+
+O E2E local dos três serviços usa
+`BOOKRUSH_E2E_COMMUNITY=1 bash scripts/test-premium-family-e2e.sh`.

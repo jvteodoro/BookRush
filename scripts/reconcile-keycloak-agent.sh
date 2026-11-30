@@ -16,6 +16,26 @@ cleanup() { docker volume rm -f "$config_volume" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 docker volume create "$config_volume" >/dev/null
 
+# The reader BFF supervision client is provisioned by the same reconcile. On a
+# new environment no secret exists yet: generate one here. deploy-compose.sh
+# reads the live client secret back after reconcile, so the BFF follows the
+# value Keycloak actually holds, including on later deploys.
+if [[ "${KEYCLOAK_READING_SUPERVISION_ENABLED:-true}" == true && -z "${READER_BFF_SUPERVISION_CLIENT_SECRET:-}" ]]; then
+  READER_BFF_SUPERVISION_CLIENT_SECRET="$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"
+  export READER_BFF_SUPERVISION_CLIENT_SECRET
+fi
+
+# The reader-state and social product access clients follow the same rule: a new
+# environment has no secret yet, so generate one; deploy-compose.sh reads the live value.
+if [[ -z "${READER_STATE_PRODUCT_ACCESS_CLIENT_SECRET:-}" ]]; then
+  READER_STATE_PRODUCT_ACCESS_CLIENT_SECRET="$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"
+  export READER_STATE_PRODUCT_ACCESS_CLIENT_SECRET
+fi
+if [[ -z "${SOCIAL_PRODUCT_ACCESS_CLIENT_SECRET:-}" ]]; then
+  SOCIAL_PRODUCT_ACCESS_CLIENT_SECRET="$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"
+  export SOCIAL_PRODUCT_ACCESS_CLIENT_SECRET
+fi
+
 # Keep secrets already provisioned in the persistent realm. The agent owns
 # the ingestion credential, but must not require or replace the existing
 # admin-service secret when it is intentionally unavailable to Jenkins.
@@ -27,6 +47,26 @@ docker run --rm --volumes-from "$HOSTNAME" -v "$config_volume:/config" -w "$repo
   -e INGESTION_ADMIN_CLIENT_SECRET \
   -e INGESTION_CANONICAL_CLIENT_SECRET \
   -e INGESTION_ASSET_CLIENT_SECRET \
+  -e SUBSCRIPTION_FAMILY_CLIENT_SECRET \
+  -e SUBSCRIPTION_BILLING_CLIENT_SECRET \
+  -e CATALOG_PRODUCT_ACCESS_CLIENT_SECRET \
+  -e BOOK_CONTENT_PRODUCT_ACCESS_CLIENT_SECRET \
+  -e SOCIAL_PRODUCT_ACCESS_CLIENT_SECRET \
+  -e READER_PROFILE_PRODUCT_ACCESS_CLIENT_SECRET \
+  -e BEHAVIOR_PRODUCT_ACCESS_CLIENT_SECRET \
+  -e BEHAVIOR_OPERATIONS_CLIENT_SECRET \
+  -e READER_STATE_PRODUCT_ACCESS_CLIENT_SECRET \
+  -e READER_BFF_SESSION_CLIENT_SECRET \
+  -e READER_BFF_SUPERVISION_CLIENT_SECRET \
+  -e FAMILY_IDENTITY_CLIENT_SECRET \
+  -e FAMILY_MEMBERSHIP_CLIENT_SECRET \
+  -e FAMILY_SUPERVISION_ADMIN_SECRET \
+  -e KEYCLOAK_AGE_PROFILE_ENABLED \
+  -e KEYCLOAK_READER_STATE_CLIENT_ENABLED \
+  -e KEYCLOAK_CONTENT_DISTRIBUTION_CLIENTS_ENABLED \
+  -e KEYCLOAK_COMMUNITY_CLIENTS_ENABLED \
+  -e KEYCLOAK_READING_SUPERVISION_ENABLED \
+  -e KEYCLOAK_SESSION_BOOTSTRAP_ENABLED \
   -e SEAWEEDFS_OIDC_CLIENT_SECRET \
   -e FEED_EXCERPTS_CLIENT_SECRET \
   -e KEYCLOAK_ADMIN_CLIENT_SECRET \

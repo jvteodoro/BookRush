@@ -27,3 +27,20 @@ datasources:
         filterByTraceID: true
       serviceMap:
         datasourceUid: bookrush-prometheus
+  - name: BookRush Reporting
+    uid: bookrush-reporting
+    type: postgres
+    access: proxy
+    url: postgres:5432
+    user: $OBS_GRAFANA_REPORTING_USER
+    database: $POSTGRES_DB
+    editable: false
+    jsonData:
+      sslmode: disable
+      postgresVersion: 1600
+      timescaledb: false
+      maxOpenConns: 5
+      maxIdleConns: 2
+      connMaxLifetime: 14400
+    secureJsonData:
+      password: $OBS_GRAFANA_REPORTING_PASSWORD

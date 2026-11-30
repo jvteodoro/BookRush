@@ -41,8 +41,8 @@ with tempfile.TemporaryDirectory() as directory:
     jwks = {'keys':[{'kty':'RSA','kid':'publishing-fixture','alg':'RS256','use':'sig','n':b64(modulus.lstrip(b'\x00')),'e':b64(exponent)}]}
     def token(subject='publisher', operator=False, expired=False, audience=None):
         now = int(time.time())
-        claims = {'iss':ISSUER,'aud':audience or ['bookrush-ingestion','bookrush-catalog-admin','account'], 'sub':subject,'iat':now-300 if expired else now,'exp':now-180 if expired else now+1800}
-        if operator: claims.update(groups=['platform-operators'], scope='bookrush.catalog.write bookrush.catalog.read bookrush.assets.write')
+        claims = {'iss':ISSUER if operator else 'http://publishing-fixture/product','azp':'bookrush-editorial' if operator else 'bookrush-web','aud':audience or ['bookrush-ingestion','bookrush-catalog-admin','account'], 'sub':subject,'iat':now-300 if expired else now,'exp':now-180 if expired else now+1800}
+        if operator: claims.update(groups=['operators'], scope='bookrush.catalog.write bookrush.catalog.read bookrush.assets.write')
         data = b64(json.dumps({'alg':'RS256','kid':'publishing-fixture'}).encode())+'.'+b64(json.dumps(claims).encode())
         signature = subprocess.run(['openssl','dgst','-sha256','-sign',str(key)],input=data.encode(),check=True,capture_output=True).stdout
         return data+'.'+b64(signature)
@@ -108,8 +108,8 @@ with tempfile.TemporaryDirectory() as directory:
         assert response.headers.get('Access-Control-Allow-Origin')=='http://publisher.test', 'staging CORS is not configured for the publisher'
     call('',upload['url'],'PUT',binary,headers={'Content-Type':'application/epub+zip'})
     call(publisher,item+'/upload/'+upload['uploadId']+'/finalize','POST',{'sha256':digest},owner)
-    call(publisher,item+'/rights','POST',{'rightType':'DISTRIBUTION','territory':'GLOBAL','evidenceReference':'E2E explicit author attestation'},other,expected=404)
-    call(publisher,item+'/rights','POST',{'rightType':'DISTRIBUTION','territory':'GLOBAL','evidenceReference':'E2E explicit author attestation'},owner)
+    call(publisher,item+'/rights','POST',{'rightType':'DISTRIBUTION','territory':'GLOBAL','claimsOwnRights':True,'evidenceReference':'E2E explicit author attestation'},other,expected=404)
+    call(publisher,item+'/rights','POST',{'rightType':'DISTRIBUTION','territory':'GLOBAL','claimsOwnRights':True,'evidenceReference':'E2E explicit author attestation'},owner)
     assert call(publisher,item+'/submit','POST',bearer=owner)['status']=='PROCESSING'
     assert call(publisher,item+'/submit','POST',bearer=owner)['status']=='PROCESSING'
     book=call(publisher,item,bearer=owner)['catalog_book_id']
@@ -135,7 +135,7 @@ with tempfile.TemporaryDirectory() as directory:
     pdf_upload=call(publisher,pdf_item+'/upload','POST',{'filename':'book.pdf','contentType':'application/pdf'},owner)
     call('',pdf_upload['url'],'PUT',pdf,headers={'Content-Type':'application/pdf'})
     call(publisher,pdf_item+'/upload/'+pdf_upload['uploadId']+'/finalize','POST',{'sha256':hashlib.sha256(pdf).hexdigest()},owner)
-    call(publisher,pdf_item+'/rights','POST',{'rightType':'DISTRIBUTION','territory':'GLOBAL','evidenceReference':'E2E author attestation'},owner)
+    call(publisher,pdf_item+'/rights','POST',{'rightType':'DISTRIBUTION','territory':'GLOBAL','claimsOwnRights':True,'evidenceReference':'E2E author attestation'},owner)
     call(publisher,pdf_item+'/submit','POST',bearer=owner)
     call(publisher,pdf_item+'/review','POST',{'status':'APPROVED'},admin)
     pdf_book=call(publisher,pdf_item,bearer=owner)['catalog_book_id']

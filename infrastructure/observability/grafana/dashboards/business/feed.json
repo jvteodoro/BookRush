@@ -1,0 +1,755 @@
+{
+  "uid": "bookrush-business-feed",
+  "title": "BookRush · Negócio · Feed e recomendação",
+  "description": "FD-01 a FD-13 de decisão. Decide: a recomendação aproxima o leitor de livros que ele abre e termina? Taxas usam coortes maduras (7 dias). Coorte imatura aparece vazia, não como queda. Estratégias são comparadas observacionalmente, sem causalidade.",
+  "tags": [
+    "business",
+    "feed"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5m",
+  "time": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "editable": false,
+  "templating": {
+    "list": [
+      {
+        "name": "population",
+        "label": "População",
+        "type": "custom",
+        "query": "UNCLASSIFIED",
+        "current": {
+          "text": "UNCLASSIFIED",
+          "value": "UNCLASSIFIED"
+        },
+        "options": [
+          {
+            "text": "UNCLASSIFIED",
+            "value": "UNCLASSIFIED",
+            "selected": true
+          }
+        ],
+        "description": "População de contas. Só UNCLASSIFIED hoje: contas de teste e internas não são separadas na projeção.",
+        "hide": 0
+      },
+      {
+        "name": "platform",
+        "label": "Plataforma",
+        "type": "custom",
+        "query": "web,mobile,UNKNOWN",
+        "includeAll": true,
+        "multi": true,
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "description": "Plataforma de origem. Séries por plataforma não são somadas entre plataformas.",
+        "hide": 0
+      },
+      {
+        "name": "strategy",
+        "label": "Estratégia",
+        "type": "query",
+        "datasource": {
+          "type": "postgres",
+          "uid": "bookrush-reporting"
+        },
+        "includeAll": true,
+        "multi": true,
+        "query": "SELECT DISTINCT strategy FROM reporting.feed_daily ORDER BY 1",
+        "refresh": 2,
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "description": "Estratégia de recomendação.",
+        "hide": 0
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Confiabilidade dos dados",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Idade do dado mais antigo (min)",
+      "description": "Maior idade entre as projeções deste dashboard. Vermelho acima de 15 minutos.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT round(extract(epoch FROM now() - max(last_successful_refresh))/60) AS value FROM reporting.projection_health WHERE projection_name IN ('feed_daily','recommendation_position_funnel_daily','experiment_daily','excerpt_performance_daily','recommendation_profile_quality_daily')"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "m",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 15
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 3,
+      "type": "table",
+      "title": "Status das projeções",
+      "description": "Estado e idade da última atualização de cada projeção usada aqui.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 1,
+        "w": 18,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT projection_name AS projeção, refresh_status AS estado, round(extract(epoch FROM now() - last_successful_refresh)/60) AS idade_min FROM reporting.projection_health WHERE projection_name IN ('feed_daily','recommendation_position_funnel_daily','experiment_daily','excerpt_performance_daily','recommendation_profile_quality_daily') ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "row",
+      "title": "FD-01 Funil de recomendação (soma de contagens no período)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 5,
+      "type": "bargauge",
+      "title": "Servidos → visíveis → abriram → leram 10% → concluíram",
+      "description": "Somas no período e estratégia escolhida. Taxas entre etapas usam a mesma janela; a taxa madura fica em FD-02.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT etapa, valor FROM (SELECT 1 AS ord, 'Servidos' AS etapa, sum(served_count) AS valor FROM reporting.feed_daily WHERE $__timeFilter(day) AND population = '$population' AND platform IN ($platform) AND strategy IN ($strategy) UNION ALL SELECT 2, 'Visíveis', sum(viewable_count) FROM reporting.feed_daily WHERE $__timeFilter(day) AND population = '$population' AND platform IN ($platform) AND strategy IN ($strategy) UNION ALL SELECT 3, 'Abriram', sum(attributed_open_count) FROM reporting.feed_daily WHERE $__timeFilter(day) AND population = '$population' AND platform IN ($platform) AND strategy IN ($strategy) UNION ALL SELECT 4, 'Leram 10%', sum(attributed_read_10_count) FROM reporting.feed_daily WHERE $__timeFilter(day) AND population = '$population' AND platform IN ($platform) AND strategy IN ($strategy) UNION ALL SELECT 5, 'Concluíram', sum(attributed_complete_count) FROM reporting.feed_daily WHERE $__timeFilter(day) AND population = '$population' AND platform IN ($platform) AND strategy IN ($strategy)) f ORDER BY ord"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Taxa de abertura madura (CTR 7 dias)",
+      "description": "Aberturas atribuídas de coortes maduras ÷ impressões visíveis elegíveis da mesma coorte. Numerador e denominador no painel FD-02.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 6,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT round(100.0 * sum(mature_attributed_open_count) / nullif(sum(eligible_viewable_count),0), 2) AS value FROM reporting.feed_daily WHERE day <= current_date - 7 AND $__timeFilter(day) AND population = '$population' AND platform IN ($platform) AND strategy IN ($strategy)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "FD-03 Tempo médio de exposição (s)",
+      "description": "Soma de dwell ÷ observações de dwell no período (FD-03).",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 6,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT round(sum(dwell_seconds)::numeric / nullif(sum(dwell_observations),0), 1) AS value FROM reporting.feed_daily WHERE $__timeFilter(day) AND population = '$population' AND platform IN ($platform) AND strategy IN ($strategy)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 8,
+      "type": "row",
+      "title": "FD-02 e FD-04 Conversão madura por dia",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "CTR madura 7 dias e conversão para 10% e concluídos",
+      "description": "Só dias com 7 dias já fechados entram. Dias recentes ficam vazios: são imaturos e não representam queda.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT day::timestamp AS time, round(100.0 * sum(mature_attributed_open_count) / nullif(sum(eligible_viewable_count),0), 2) AS \"CTR madura %\", round(100.0 * sum(attributed_read_10_count) / nullif(sum(viewable_count),0), 2) AS \"leu 10% %\", round(100.0 * sum(attributed_complete_count) / nullif(sum(viewable_count),0), 2) AS \"concluiu %\" FROM reporting.feed_daily WHERE $__timeFilter(day) AND population = '$population' AND platform IN ($platform) AND strategy IN ($strategy) AND day <= current_date - 7 GROUP BY day ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 10,
+      "type": "row",
+      "title": "FD-05 Estratégias (sem inferir causa)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 11,
+      "type": "bargauge",
+      "title": "CTR madura por estratégia",
+      "description": "Comparação observacional entre estratégias, com a mesma janela madura. Não é teste de causalidade.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT strategy AS estratégia, round(100.0 * sum(mature_attributed_open_count) / nullif(sum(eligible_viewable_count),0), 2) AS ctr_pct, sum(eligible_viewable_count) AS impressões_elegíveis FROM reporting.feed_daily WHERE day <= current_date - 7 AND $__timeFilter(day) AND population = '$population' AND platform IN ($platform) GROUP BY strategy HAVING sum(eligible_viewable_count) >= 5 ORDER BY ctr_pct DESC NULLS LAST"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true
+        }
+      }
+    },
+    {
+      "id": 12,
+      "type": "table",
+      "title": "Estratégia e modelo (feed_path)",
+      "description": "Contagens por estratégia, modelo e caminho do feed no período.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT strategy AS estratégia, model_version AS modelo, feed_path AS caminho, sum(served_count) AS servidos, sum(skipped_visits) AS pulados FROM reporting.feed_daily WHERE $__timeFilter(day) AND population = '$population' AND platform IN ($platform) GROUP BY strategy, model_version, feed_path ORDER BY servidos DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 13,
+      "type": "row",
+      "title": "FD-09 Relevância por posição (coorte madura)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 14,
+      "type": "table",
+      "title": "CTR madura por faixa de posição",
+      "description": "Impressões, visibilidade e CTR por faixa de rank em coorte madura. Não identifica usuários.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT rank_bucket AS posição, sum(impression_count) AS impressões, sum(viewable_count) AS visíveis, sum(eligible_viewable_count) AS elegíveis_visíveis, sum(mature_attributed_open_count) AS aberturas_maduras, round(100.0 * sum(mature_attributed_open_count) / nullif(sum(eligible_viewable_count),0), 2) AS ctr_pct FROM reporting.recommendation_position_funnel_daily WHERE day <= current_date - 7 AND $__timeFilter(day) AND population = '$population' AND platform IN ($platform) AND strategy IN ($strategy) GROUP BY rank_bucket ORDER BY rank_bucket"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 15,
+      "type": "row",
+      "title": "FD-10 Experimentos (sem causalidade sem validação)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 41,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 16,
+      "type": "table",
+      "title": "Variantes por experimento",
+      "description": "Contagens por variante. Efeito e intervalo só aparecem quando o experimento estiver validado; aqui mostramos apenas contagens.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT experiment_id AS experimento, variant AS variante, sum(assigned_subjects) AS atribuídos, sum(impression_count) AS impressões, sum(attributed_open_count) AS aberturas FROM reporting.experiment_daily WHERE $__timeFilter(day) GROUP BY experiment_id, variant ORDER BY 1, 2"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 17,
+      "type": "row",
+      "title": "FD-12 Qualidade do perfil",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 50,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 18,
+      "type": "bargauge",
+      "title": "Pedidos por faixa de confiança do perfil",
+      "description": "Pedidos agregados por confiança do perfil. Sem identidade de usuário.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 51,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT confidence_bucket AS confiança, sum(request_count) AS pedidos FROM reporting.recommendation_profile_quality_daily WHERE $__timeFilter(day) AND population = '$population' AND platform IN ($platform) GROUP BY confidence_bucket ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true
+        }
+      }
+    },
+    {
+      "id": 19,
+      "type": "bargauge",
+      "title": "Pedidos em cold-start",
+      "description": "Pedidos sem histórico suficiente, por caminho do feed.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 51,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT feed_path AS caminho, sum(request_count) AS pedidos_cold_start FROM reporting.recommendation_profile_quality_daily WHERE $__timeFilter(day) AND population = '$population' AND platform IN ($platform) AND cold_start GROUP BY feed_path ORDER BY 2 DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true
+        }
+      }
+    },
+    {
+      "id": 20,
+      "type": "row",
+      "title": "FD-13 Obras e trechos (mínimo de 5 leitores)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 59,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 21,
+      "type": "table",
+      "title": "Trechos com melhor CTR madura",
+      "description": "Trechos com pelo menos 5 leitores distintos no período. Abaixo disso a linha é suprimida.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "bookrush-reporting"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 60,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "bookrush-reporting"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT book_title AS obra, language AS idioma, excerpt_id AS trecho, sum(impressions) AS impressões, sum(attributed_open_count) AS aberturas, round(100.0 * sum(attributed_open_count) / nullif(sum(viewable_count),0), 2) AS ctr_pct FROM reporting.excerpt_performance_daily WHERE $__timeFilter(day) GROUP BY book_title, language, excerpt_id HAVING max(unique_subjects) >= 5 ORDER BY ctr_pct DESC NULLS LAST LIMIT 20"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

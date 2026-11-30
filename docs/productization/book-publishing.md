@@ -1,8 +1,8 @@
 # Envio de livros próprios
 
 O menu Publicador do leitor abre `/admin/publisher` com a ação **Publicar e
-acompanhar meus livros**. A console usa a sessão do realm de plataforma e mantém
-as estatísticas dos livros da mesma conta.
+acompanhar meus livros**. A API de autoria exige identidade do realm produto; a revisão editorial usa
+uma sessão distinta do realm de plataforma. O vínculo de dono usa issuer e subject.
 
 O publicador salva um título de até 300 caracteres, retoma o rascunho se necessário,
 seleciona EPUB/PDF e envia o arquivo ao staging privado. A interface calcula
@@ -61,14 +61,24 @@ reais. Apenas o emissor JWT é uma fixture local. Verifica migração fresh/upgr
 CORS do PUT, assinatura, checksum, isolamento, revisão, download público dos bytes
 originais e retirada. A pipeline passa suas imagens versionadas ao teste.
 
-O job deve carregar o Jenkinsfile de `${BRANCH}`. Para instalações que fixaram
-sua definição em main, a reconciliação de init.groovy.d precisa ser aplicada no
-Jenkins antes de testar a feature. Commits locais ou push na feature não alteram
-a configuração persistida de um job que continua fixado em main. Nenhum volume
-ou usuário Jenkins deve ser removido para essa reconciliação.
+O job mantém uma definição SCM confiável fixada pela configuração operacional;
+BRANCH escolhe o checkout construído. A configuração atual da demonstração usa
+feature/premium-family. Após o merge, o reconciliador de publicação pode fixar o
+Jenkinsfile em main, preservando histórico e parâmetros. Um push não altera
+a configuração persistida de um job. Nenhum volume ou usuário deve ser removido.
 
 A imagem administrativa também executa os três fluxos Chromium de publicação
 (upload e retry, estatísticas, aprovação editorial e retirada) durante o build.
 O navegador existe apenas no estágio de validação; o runtime continua Nginx.
 O callback de ingestão aceita ausência de `ingestionJobId`, como ocorre no
 processamento síncrono do upload, sem impedir o vínculo ao catálogo.
+
+## Compatibilidade com a identidade atual
+
+A autoria exige issuer do produto, client permitido e ownership por issuer/subject;
+a revisão exige issuer editorial e grupo operators/platform-admins. Sessões
+editoriais não podem criar rascunhos nem afirmar direitos como autores. A API aceita
+os dois emissores confiáveis, com audience e JWKS próprios, sem equivalência por
+email ou subject isolado. A declaração DISTRIBUTION/GLOBAL exige claimsOwnRights.
+A interface de autoria precisa usar a sessão produto; uma sessão da console
+editorial recebe 403 nas operações de autoria conforme essa fronteira.

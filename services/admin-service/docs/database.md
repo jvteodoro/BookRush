@@ -40,3 +40,7 @@ A V10 adiciona `reporting.content_supply_snapshot` e
 rankeados); a segunda preserva o estado operacional da ingestão por dia. Ambas
 são rebuildáveis, agregadas, versionadas e mantêm `NO_DATA` quando não há fonte,
 sem inventar zeros no frontend.
+
+A V10 adiciona `reporting.daily_identities`, a contagem diária de identidades distintas
+deduplicada entre plataformas, usada pelos painéis executivos do Grafana.
+

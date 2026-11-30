@@ -194,6 +194,10 @@ test("publisher saves and resumes a draft, retries upload and submission, and ke
             r.body.equals(bytes),
         ),
     );
+    assert.equal(
+      JSON.parse(requests.find((r) => r.url.endsWith("/rights")).body).claimsOwnRights,
+      true,
+    );
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

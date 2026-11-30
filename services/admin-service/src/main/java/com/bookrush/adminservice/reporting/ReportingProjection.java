@@ -20,6 +20,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class ReportingProjection {
   private static final Logger LOG = LoggerFactory.getLogger(ReportingProjection.class);
   private static final String VERSION = "events-issuer-subject-platform-windows-v3-untrusted-population";
+  private static final String DAILY_IDENTITIES_VERSION = "daily-identities-issuer-subject-dedup-platforms-v1-untrusted-population";
   private static final String FEED_VERSION = "feed-attribution-v4-mature-viewable-ctr-v1-untrusted-population";
   private static final String PIPELINE_VERSION = "analytics-pipeline-v1";
   private static final String QUALITY_VERSION = "event-quality-v1";
@@ -72,6 +73,7 @@ public class ReportingProjection {
   public void refresh() {
     Instant refreshed = Instant.now();
     runProjection("reader_day", VERSION, () -> refreshReaderDay(refreshed));
+    runProjection("daily_identities", DAILY_IDENTITIES_VERSION, () -> refreshDailyIdentities(refreshed));
     runProjection("feed_daily", FEED_VERSION, () -> refreshFeedDaily(refreshed));
     runProjection("pipeline_snapshot", PIPELINE_VERSION, () -> refreshPipelineSnapshot(refreshed));
     runProjection("attribution_daily", QUALITY_VERSION, () -> refreshAttributionDaily(refreshed));
@@ -221,6 +223,76 @@ public class ReportingProjection {
               refresh_status = EXCLUDED.refresh_status,
               last_error_code = NULL
           """, Timestamp.from(refreshed), VERSION);
+  }
+
+  /**
+   * Deduplicated identities across platforms: distinct (issuer, subject) per day, plus trailing
+   * 7-day and 30-day distinct counts and first-seen days. Platform rows are never summed.
+   */
+  private void refreshDailyIdentities(Instant refreshed) {
+    jdbc.update("""
+          INSERT INTO reporting.daily_identities(
+              day, population, active_identities, newly_active_identities,
+              weekly_active_identities, monthly_active_identities,
+              calculation_version, refreshed_at, source_watermark)
+          WITH scoped AS (
+            SELECT e.occurred_at, e.identity_issuer, e.identity_subject
+            FROM behavior.events e
+            WHERE e.identity_issuer IS NOT NULL AND e.identity_subject IS NOT NULL
+              AND e.event_type IN ('BOOK_OPEN', 'READ_SESSION', 'READ_PROGRESS',
+                'BOOK_COMPLETE', 'READ_COMPLETE', 'BOOK_LIKE', 'BOOK_UNLIKE',
+                'BOOK_SAVE', 'BOOK_UNSAVE', 'BOOK_SHARE', 'BOOK_COMMENT')
+              AND e.occurred_at >= current_date - INTERVAL '396 days'
+          ), first_seen AS (
+            SELECT identity_issuer, identity_subject, min(occurred_at::date) AS first_day
+            FROM behavior.events e
+            WHERE e.identity_issuer IS NOT NULL AND e.identity_subject IS NOT NULL
+              AND e.event_type IN ('BOOK_OPEN', 'READ_SESSION', 'READ_PROGRESS',
+                'BOOK_COMPLETE', 'READ_COMPLETE', 'BOOK_LIKE', 'BOOK_UNLIKE',
+                'BOOK_SAVE', 'BOOK_UNSAVE', 'BOOK_SHARE', 'BOOK_COMMENT')
+            GROUP BY identity_issuer, identity_subject
+          ), daily AS (
+            SELECT s.occurred_at::date AS day,
+              count(DISTINCT (s.identity_issuer, s.identity_subject)) AS active_identities,
+              count(DISTINCT (s.identity_issuer, s.identity_subject)) FILTER (WHERE f.first_day = s.occurred_at::date) AS newly_active_identities,
+              max(s.occurred_at) AS source_watermark
+            FROM scoped s JOIN first_seen f
+              ON f.identity_issuer = s.identity_issuer AND f.identity_subject = s.identity_subject
+            GROUP BY s.occurred_at::date
+          )
+          SELECT d.day, 'UNCLASSIFIED', d.active_identities, d.newly_active_identities,
+              (SELECT count(DISTINCT (w.identity_issuer, w.identity_subject)) FROM scoped w
+                WHERE w.occurred_at >= d.day - INTERVAL '6 days'
+                  AND w.occurred_at < d.day + INTERVAL '1 day'),
+              (SELECT count(DISTINCT (m.identity_issuer, m.identity_subject)) FROM scoped m
+                WHERE m.occurred_at >= d.day - INTERVAL '29 days'
+                  AND m.occurred_at < d.day + INTERVAL '1 day'),
+              ?, ?, d.source_watermark
+          FROM daily d
+          WHERE d.day >= current_date - INTERVAL '366 days'
+          ON CONFLICT (day, population) DO UPDATE SET
+              active_identities = EXCLUDED.active_identities,
+              newly_active_identities = EXCLUDED.newly_active_identities,
+              weekly_active_identities = EXCLUDED.weekly_active_identities,
+              monthly_active_identities = EXCLUDED.monthly_active_identities,
+              calculation_version = EXCLUDED.calculation_version,
+              refreshed_at = EXCLUDED.refreshed_at,
+              source_watermark = EXCLUDED.source_watermark
+          """, DAILY_IDENTITIES_VERSION, Timestamp.from(refreshed));
+    jdbc.update("""
+          INSERT INTO reporting.projection_health(
+              projection_name, last_successful_refresh, source_watermark,
+              record_count, definition_version, refresh_status, last_error_code)
+          SELECT 'daily_identities', ?, max(source_watermark), count(*), ?, 'SUCCESS', NULL
+          FROM reporting.daily_identities WHERE population = 'UNCLASSIFIED'
+          ON CONFLICT (projection_name) DO UPDATE SET
+              last_successful_refresh = EXCLUDED.last_successful_refresh,
+              source_watermark = EXCLUDED.source_watermark,
+              record_count = EXCLUDED.record_count,
+              definition_version = EXCLUDED.definition_version,
+              refresh_status = EXCLUDED.refresh_status,
+              last_error_code = NULL
+          """, Timestamp.from(refreshed), DAILY_IDENTITIES_VERSION);
   }
 
   private void runProjection(String name, String version, Runnable projection) {

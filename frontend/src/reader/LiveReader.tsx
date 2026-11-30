@@ -19,6 +19,7 @@ import { Button } from "../components/ui/Button";
 import { loadSharedBook } from "./sharedBook";
 import { readerSessionOrigin } from "./readerSessionOrigin";
 import { AccountPage } from "./AccountPages";
+import { FamilyScreen } from "../family/FamilyScreen";
 import type { FeedExcerpt } from "../app/types";
 
 type SourceBook = {
@@ -89,6 +90,7 @@ export function LiveReader({
   bookPath,
   userName,
   onLegacy,
+  onLogout,
   initialTab = "feed",
   legacyQuery = "",
 }: {
@@ -96,6 +98,7 @@ export function LiveReader({
   bookPath: string | null;
   userName: string;
   onLegacy: () => void;
+  onLogout?: () => void;
   initialTab?: "feed" | "library" | "search" | "recommendations";
   legacyQuery?: string;
 }) {
@@ -454,6 +457,11 @@ export function LiveReader({
       onNavigate={navigate}
       userName={userName}
     >
+      {tab === "profile" && onLogout && (
+        <button type="button" className="primary-button" onClick={onLogout}>
+          Sair da conta
+        </button>
+      )}
       {seenState.error && (
         <p className="br-seen-warning" role="status">
           {seenState.error}{" "}
@@ -511,6 +519,8 @@ export function LiveReader({
           onDetails={setDetailsBook}
           onDiscover={() => navigate("feed")}
         />
+      ) : tab === "family" ? (
+        <FamilyScreen />
       ) : ["plant", "profile", "privacy", "admin", "publisher"].includes(
           tab,
         ) ? (

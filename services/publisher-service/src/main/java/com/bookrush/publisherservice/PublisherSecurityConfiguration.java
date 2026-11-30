@@ -10,7 +10,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
+import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2Error;
@@ -58,11 +58,23 @@ public class PublisherSecurityConfiguration {
   JwtDecoder jwtDecoder(
       @Value("${spring.security.oauth2.resourceserver.jwt.jwk-set-uri}") String jwkSetUri,
       @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String issuer,
-      @Value("${bookrush.security.audience}") String audience) {
+      @Value("${bookrush.security.audience}") String audience,
+      @Value("${publisher.identity.product-issuer}") String productIssuer,
+      @Value("${BOOKRUSH_PRODUCT_SECURITY_JWK_SET_URI:http://keycloak:8080/realms/bookrush/protocol/openid-connect/certs}") String productJwks,
+      @Value("${BOOKRUSH_PRODUCT_SECURITY_AUDIENCE:account}") String productAudience) {
+    JwtDecoder editorial = trustedDecoder(jwkSetUri, issuer, audience);
+    JwtDecoder product = trustedDecoder(productJwks, productIssuer, productAudience);
+    return value -> {
+      try { return editorial.decode(value); }
+      catch (org.springframework.security.oauth2.jwt.JwtException denied) { return product.decode(value); }
+    };
+  }
+
+  private JwtDecoder trustedDecoder(String jwkSetUri, String issuer, String audience) {
     NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build();
-    OAuth2TokenValidator<Jwt> issuerValidator = org.springframework.security.oauth2.jwt.JwtValidators.createDefaultWithIssuer(issuer);
+    OAuth2TokenValidator<Jwt> issuerValidator = JwtValidators.createDefaultWithIssuer(issuer);
     OAuth2TokenValidator<Jwt> audienceValidator = token ->
-        token.getAudience().contains(audience)
+        token.getAudience() != null && token.getAudience().contains(audience)
             ? OAuth2TokenValidatorResult.success()
             : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "required audience is missing", null));
     decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(issuerValidator, audienceValidator));

@@ -14,9 +14,9 @@ def current = job.getDefinition()
 def remotes = current instanceof CpsScmFlowDefinition && current.getScm() instanceof GitSCM
     ? current.getScm().getUserRemoteConfigs()
     : [new UserRemoteConfig('https://github.com/jvteodoro/BookRush.git', null, null, null)]
-def scm = new GitSCM(remotes, [new BranchSpec('*/${BRANCH}')], false, [], null, null, [])
+def scm = new GitSCM(remotes, [new BranchSpec('*/main')], false, [], null, null, [])
 def definition = new CpsScmFlowDefinition(scm, 'Jenkinsfile')
 definition.setLightweight(false)
 job.setDefinition(definition)
 job.save()
-println('bookrush-deploy reconciled: Jenkinsfile from BRANCH; no build started')
+println('bookrush-deploy reconciled: trusted Jenkinsfile from main; no build started')

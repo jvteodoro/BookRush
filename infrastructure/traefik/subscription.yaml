@@ -1,0 +1,18 @@
+http:
+  routers:
+    subscription-self:
+      rule: (Method(`GET`) || Method(`OPTIONS`)) && (Path(`/api/v1/subscription/me`) || Path(`/api/v1/subscription/me/entitlements`))
+      entryPoints: [web]
+      service: subscription
+    subscription-mock-checkout:
+      rule: (Method(`POST`) || Method(`OPTIONS`)) && Path(`/api/v1/subscription/checkout`)
+      entryPoints: [web]
+      service: subscription
+    subscription-cancel:
+      rule: (Method(`POST`) || Method(`OPTIONS`)) && Path(`/api/v1/subscription/cancel`)
+      entryPoints: [web]
+      service: subscription
+  services:
+    subscription:
+      loadBalancer:
+        servers: [{url: "http://subscription-service:8102"}]

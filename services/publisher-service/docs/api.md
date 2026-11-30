@@ -119,8 +119,9 @@ upload é habilitado pela mesma propriedade do storage, sem depender da ordem de
 registro dos beans Spring.
 
 A migration V18 do catálogo aceita o identificador PUBLISHER_SUBMISSION. As rotas usam o gateway existente `/api/v1/publisher/**`,
-realm `bookrush-platform`, audience `bookrush-ingestion` e dono por subject;
-revisão editorial exige grupo `operators`, `platform-operators` ou `platform-admins`. A origem e os
+realm produto para autores e realm `bookrush-platform`/audience `bookrush-ingestion`
+para editores; o dono é identificado por issuer e subject;
+revisão editorial exige grupo `operators` ou `platform-admins`. A origem e os
 headers permanecem na configuração CORS existente. A validação pública com sessão
 real e o deploy da branch são necessários para confirmar funcionamento em produção.
 
@@ -128,9 +129,15 @@ real e o deploy da branch são necessários para confirmar funcionamento em prod
 
 A console registra DISTRIBUTION/GLOBAL com o subject do dono; outro subject
 recebe 404 ao tentar editar metadados ou afirmar direitos. A fila de revisão
-somente permite decisões de operators/platform-operators/platform-admins. APPROVED exige vínculo
+somente permite decisões de operators/platform-admins. APPROVED exige vínculo
 canônico e declaração de distribuição do dono e só confirma PUBLISHED depois
 que o catálogo confirma o asset público e ativa o livro. A decisão e o estado
 local usam uma transação; falhas remotas não registram uma aprovação local.
 Withdraw confirma primeiro a retirada no catálogo e mantém SOURCE e histórico.
 Tokens expirados são recusados além da verificação de issuer/audience.
+
+A migração de identidade V8 do publisher permanece intacta: registros legados
+sem prova de issuer ficam em quarentena. As operações de autoria exigem client
+produto permitido; a declaração de distribuição usa identidade comprovada e
+claimsOwnRights=true. Upload/finalização preservam o lock e a checagem de dono.
+Aprovação usa a identidade editorial completa para a evidência no catálogo.

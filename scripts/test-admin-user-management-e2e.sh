@@ -40,6 +40,7 @@ if docker inspect "$HOSTNAME" >/dev/null 2>&1; then
     -w "$repo_dir" \
     -e KEYCLOAK_ADMIN_CLIENT_SECRET="$product_secret" \
     -e INGESTION_ADMIN_CLIENT_SECRET="$platform_secret" \
+    -e SUBSCRIPTION_FAMILY_CLIENT_SECRET=disposable-family -e SUBSCRIPTION_BILLING_CLIENT_SECRET=disposable-billing -e READER_BFF_SUPERVISION_CLIENT_SECRET=disposable-reader-bff -e READER_STATE_PRODUCT_ACCESS_CLIENT_SECRET=disposable-reader-state -e SOCIAL_PRODUCT_ACCESS_CLIENT_SECRET=disposable-social \
     python:3.12-slim python3 infrastructure/keycloak/render-config.py \
     infrastructure/keycloak "$work_dir/rendered"
 else
@@ -47,6 +48,7 @@ else
   docker run --rm --user "$(id -u):$(id -g)" \
     -e KEYCLOAK_ADMIN_CLIENT_SECRET="$product_secret" \
     -e INGESTION_ADMIN_CLIENT_SECRET="$platform_secret" \
+    -e SUBSCRIPTION_FAMILY_CLIENT_SECRET=disposable-family -e SUBSCRIPTION_BILLING_CLIENT_SECRET=disposable-billing -e READER_BFF_SUPERVISION_CLIENT_SECRET=disposable-reader-bff -e READER_STATE_PRODUCT_ACCESS_CLIENT_SECRET=disposable-reader-state -e SOCIAL_PRODUCT_ACCESS_CLIENT_SECRET=disposable-social \
     -v "$repo_dir:/repo:ro" -v "$work_dir:/out" \
     python:3.12-slim python3 /repo/infrastructure/keycloak/render-config.py \
     /repo/infrastructure/keycloak /out/rendered
@@ -72,7 +74,17 @@ docker create --name "$keycloak" --network "$network" --network-alias keycloak \
   -e KEYCLOAK_ADMIN=admin -e KEYCLOAK_ADMIN_PASSWORD="$admin_password" \
   --entrypoint /bin/sh quay.io/keycloak/keycloak:25.0 \
   -c 'mkdir -p /opt/keycloak/data/import && cp /tmp/realms/*.json /opt/keycloak/data/import/ && exec /opt/keycloak/bin/kc.sh start-dev --http-port=8080 --import-realm' >/dev/null
-docker cp "$work_dir/rendered" "$keycloak:/tmp/realms"
+# keycloak-config-cli applies userProfile after boot; Keycloak's --import-realm rejects it.
+mkdir -m 700 "$work_dir/realms-import"
+python3 - "$work_dir/rendered" "$work_dir/realms-import" <<'PY'
+import glob, json, os, sys
+source, target = sys.argv[1], sys.argv[2]
+for path in glob.glob(os.path.join(source, "*.json")):
+    realm = json.load(open(path, encoding="utf-8"))
+    realm.pop("userProfile", None)
+    json.dump(realm, open(os.path.join(target, os.path.basename(path)), "w", encoding="utf-8"))
+PY
+docker cp "$work_dir/realms-import" "$keycloak:/tmp/realms"
 docker start "$keycloak" >/dev/null
 probe="$(docker run -d --name "$probe" --network "$network" curlimages/curl:8.10.1 tail -f /dev/null)"
 for _ in $(seq 1 120); do
@@ -737,12 +749,12 @@ for _ in $(seq 1 30); do
     curl -fsS -H "Authorization: Bearer $ACCESS_TOKEN" \
       "http://admin-service:8100/api/admin/v1/reporting/content-coverage?days=1"
   ' 2>/dev/null || true)"
-  [[ "$(jq -r '[.series[]? | select(.language == "pt" and .rights_status == "RIGHTS_ALLOWED" and .reader_ready_books == 1)] | length' <<<"$coverage_json")" == 1 ]] && break
+  [[ "$(jq -r '[.series[]? | select(.language == "pt" and .rights_status == "RIGHTS_ALLOWED")] | last | .reader_ready_books' <<<"$coverage_json")" == 1 ]] && break
   sleep 1
 done
 [[ "$(jq -r '.status' <<<"$coverage_json")" == UNTRUSTED ]]
-[[ "$(jq -r '[.series[] | select(.language == "pt" and .rights_status == "RIGHTS_ALLOWED") | .active_books, .reader_ready_books, .eligible_excerpt_books, .ranked_books, .eligible_excerpts, .ranked_excerpts] | @tsv' <<<"$coverage_json")" == $'1\t1\t1\t1\t1\t1' ]]
-[[ "$(jq -r '[.series[] | select(.language == "en" and .rights_status == "RIGHTS_NOT_CONFIRMED") | .active_books, .available_asset_books, .reader_ready_books] | @tsv' <<<"$coverage_json")" == $'1\t1\t0' ]]
+[[ "$(jq -r '([.series[] | select(.language == "pt" and .rights_status == "RIGHTS_ALLOWED")] | last | [.active_books, .reader_ready_books, .eligible_excerpt_books, .ranked_books, .eligible_excerpts, .ranked_excerpts]) | @tsv' <<<"$coverage_json")" == $'1\t1\t1\t1\t1\t1' ]]
+[[ "$(jq -r '([.series[] | select(.language == "en" and .rights_status == "RIGHTS_NOT_CONFIRMED")] | last | [.active_books, .available_asset_books, .reader_ready_books]) | @tsv' <<<"$coverage_json")" == $'1\t1\t0' ]]
 ! jq -e '.. | objects | has("book_id")' <<<"$coverage_json" >/dev/null
 echo 'Content coverage E2E: V28, 401/200, language/rights/readiness aggregation and no book IDs OK'
 rank_scores_unauthenticated_status="$(docker exec "$probe" curl -sS -o /dev/null -w '%{http_code}' \

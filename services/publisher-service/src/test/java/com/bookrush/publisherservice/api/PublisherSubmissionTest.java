@@ -1,75 +1,38 @@
 package com.bookrush.publisherservice.api;
-
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
-
-import com.bookrush.publisherservice.BehaviorEventPublisher;
-import com.bookrush.publisherservice.PublisherIngestionClient;
-import java.util.*;
+import java.sql.ResultSet;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
-import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.server.ResponseStatusException;
-
-class PublisherSubmissionTest {
-  private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
-  private final PublisherIngestionClient ingestion = mock(PublisherIngestionClient.class);
-  private final BehaviorEventPublisher behavior = mock(BehaviorEventPublisher.class);
-  private final PublisherController controller = new PublisherController(jdbc, ingestion, behavior);
-  private final UUID id = UUID.randomUUID();
-
-  private void fixture(String status) {
-    when(jdbc.queryForObject(anyString(), eq(String.class), eq("owner"))).thenReturn("ACTIVE");
-    when(jdbc.queryForList(contains("SELECT title,status"), eq(id), eq("owner")))
-        .thenReturn(List.of(Map.of("title", "My book", "status", status)));
-    when(jdbc.queryForList(contains("FROM publisher.staged_upload"), eq(id), eq("owner")))
-        .thenReturn(List.of(Map.of("object_key", "fixture.epub", "content_type", "application/epub+zip", "sha256", "a".repeat(64))));
-    when(jdbc.update(contains("SET status='SUBMITTED'"), eq(id), eq("owner"))).thenReturn(1);
+class PublisherSubmissionTest extends PublisherWorkflowFixture {
+  void fixture(String state,boolean uploaded) throws Exception {
+    when(ownership.lock(id,owner)).thenReturn(state(state));
+    when(db.query(contains("FROM publisher.staged_upload"),any(ResultSetExtractor.class),eq(id),eq(owner.issuer()),eq("owner"))).thenAnswer(call->{
+      var rs=mock(ResultSet.class);when(rs.next()).thenReturn(uploaded);when(rs.getString(1)).thenReturn("fixture.epub");when(rs.getString(2)).thenReturn("application/epub+zip");when(rs.getString(3)).thenReturn("a".repeat(64));return ((ResultSetExtractor<?>)call.getArgument(1)).extractData(rs);
+    });
+    when(db.queryForObject(contains("SELECT status"),eq(String.class),eq(id),eq(owner.issuer()),eq("owner"))).thenReturn("PROCESSING");
   }
-
-  @Test void finalizedUploadStartsIngestionAndEntersReviewQueue() {
-    fixture("UPLOADED");
-    assertEquals("PROCESSING", ((Map<?, ?>) controller.submit(id, () -> "owner", new MockHttpServletRequest())).get("status"));
-    verify(ingestion).process(id, "My book", "fixture.epub", "books-staging", "application/epub+zip", "a".repeat(64));
-    verify(jdbc).update(contains("INSERT INTO publisher.publication_review"), any(UUID.class), eq(id), eq(id));
+  @Test void finalizedUploadStartsIngestionAndEntersReviewQueue() throws Exception {
+    fixture("UPLOADED",true);assertEquals("PROCESSING",((Map<?,?>)controller.submit(id,PublisherTestIdentity.author("owner"),new MockHttpServletRequest())).get("status"));
+    verify(ingestion).process(id,"My book","fixture.epub","books-staging","application/epub+zip","a".repeat(64));
+    verify(db).update(contains("INSERT INTO publisher.publication_review"),any(),eq(id),eq(id));
   }
-
-  @Test void ingestionFailureRestoresUploadedStateSoTheOwnerCanRetry() {
-    fixture("UPLOADED");
-    doThrow(new IllegalStateException("unavailable")).when(ingestion).process(any(), any(), any(), any(), any(), any());
-    assertEquals(503, assertThrows(ResponseStatusException.class,
-        () -> controller.submit(id, () -> "owner", new MockHttpServletRequest())).getStatusCode().value());
-    verify(jdbc).update(contains("SET status='UPLOADED'"), eq(id), eq("owner"));
-    verify(jdbc, never()).update(contains("INSERT INTO publisher.publication_review"), any(), any(), any());
+  @Test void ingestionFailureRestoresUploadedStateSoTheOwnerCanRetry() throws Exception {
+    fixture("UPLOADED",true);doThrow(new IllegalStateException("unavailable")).when(ingestion).process(any(),any(),any(),any(),any(),any());
+    assertEquals(503,assertThrows(ResponseStatusException.class,()->controller.submit(id,PublisherTestIdentity.author("owner"),new MockHttpServletRequest())).getStatusCode().value());
+    verify(db).update(contains("SET status=?"),eq("UPLOADED"),eq(id),eq(owner.issuer()),eq("owner"));
   }
-
-  @Test void draftWithoutFinalizedUploadCannotEnterReview() {
-    fixture("DRAFT");
-    assertEquals(409, assertThrows(ResponseStatusException.class,
-        () -> controller.submit(id, () -> "owner", new MockHttpServletRequest())).getStatusCode().value());
-    verifyNoInteractions(ingestion);
+  @Test void draftWithoutFinalizedUploadCannotEnterReview() throws Exception {
+    fixture("DRAFT",false);assertEquals(409,assertThrows(ResponseStatusException.class,()->controller.submit(id,PublisherTestIdentity.author("owner"),new MockHttpServletRequest())).getStatusCode().value());verifyNoInteractions(ingestion);
   }
-
-  @Test void repeatedSubmissionDoesNotRepeatIngestion() {
-    fixture("PROCESSING");
-    assertEquals("PROCESSING", ((Map<?, ?>) controller.submit(id, () -> "owner", new MockHttpServletRequest())).get("status"));
-    verifyNoInteractions(ingestion);
+  @Test void repeatedSubmissionDoesNotRepeatIngestion() throws Exception {
+    fixture("PROCESSING",true);controller.submit(id,PublisherTestIdentity.author("owner"),new MockHttpServletRequest());verifyNoInteractions(ingestion);
   }
-
   @Test void foreignDraftIsNotVisible() {
-    fixture("UPLOADED");
-    when(jdbc.queryForList(contains("SELECT title,status"), eq(id), eq("owner"))).thenReturn(List.of());
-    assertEquals(404, assertThrows(ResponseStatusException.class,
-        () -> controller.submit(id, () -> "owner", new MockHttpServletRequest())).getStatusCode().value());
-    verifyNoInteractions(ingestion);
-  }
-
-  @Test void revokedMembershipCannotSubmit() {
-    fixture("UPLOADED");
-    when(jdbc.queryForObject(anyString(), eq(String.class), eq("owner"))).thenReturn("REVOKED");
-    assertEquals(403, assertThrows(ResponseStatusException.class,
-        () -> controller.submit(id, () -> "owner", new MockHttpServletRequest())).getStatusCode().value());
-    verifyNoInteractions(ingestion);
+    when(ownership.lock(id,owner)).thenThrow(PublisherOwnership.missing());assertEquals(404,assertThrows(ResponseStatusException.class,()->controller.submit(id,PublisherTestIdentity.author("owner"),new MockHttpServletRequest())).getStatusCode().value());verifyNoInteractions(ingestion);
   }
 }

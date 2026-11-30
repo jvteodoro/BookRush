@@ -25,6 +25,8 @@ class PublisherUploadConfigurationTest {
   }
   @Configuration(proxyBeanMethods = false)
   static class Dependencies {
+    @Bean PublisherIdentity identities() {return PublisherTestIdentity.identities();}
+    @Bean PublisherOwnership ownership() {return mock(PublisherOwnership.class);}
     @Bean JdbcTemplate jdbc() { return mock(JdbcTemplate.class); }
     @Bean S3Client s3() { return mock(S3Client.class); }
     @Bean S3Presigner signer() { return mock(S3Presigner.class); }

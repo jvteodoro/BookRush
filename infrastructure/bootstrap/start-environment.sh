@@ -45,7 +45,7 @@ export DOCKER_GID="$(stat -c '%g' /var/run/docker.sock 2>/dev/null || echo 999)"
 export COMPOSE_PARALLEL_LIMIT=1
 compose=(docker compose --project-name bookrush -f "$repo_dir/infrastructure/compose.yaml" --env-file "$runtime_env")
 portal=(docker compose --project-name bookrush-portal -f "$repo_dir/backstage/compose.yaml" --env-file "$runtime_env")
-profiles=(); [[ "$with_auth" == true ]] && profiles+=(--profile auth)
+profiles=(); [[ "$with_auth" == true ]] && profiles+=(--profile auth); [[ "$with_ci" == true ]] && profiles+=(--profile ci)
 "${compose[@]}" "${profiles[@]}" config >/dev/null
 [[ "$with_portal" != true ]] || "${portal[@]}" config >/dev/null
 
@@ -56,7 +56,7 @@ profiles=(); [[ "$with_auth" == true ]] && profiles+=(--profile auth)
 # touched, so PostgreSQL, object storage and Jenkins data remain persistent.
 reconcile_main_stack() {
   echo 'Reconciliando containers antigos do projeto bookrush (volumes preservados).'
-  if ! "${compose[@]}" --profile auth --profile ci down --remove-orphans --timeout 30; then
+  if ! "${compose[@]}" "${profiles[@]}" down --remove-orphans --timeout 30; then
     echo 'Compose não conseguiu remover todos os containers antigos; aplicando remoção forçada apenas ao projeto bookrush.' >&2
     mapfile -t stale_ids < <(docker ps -aq --filter 'label=com.docker.compose.project=bookrush')
     if ((${#stale_ids[@]})); then
