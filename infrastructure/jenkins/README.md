@@ -706,3 +706,21 @@ PublisherIdentifierMigrationIT exige TEST_DATABASE_URL e não usa o banco da
 suíte geral de catálogo. Ambos os cenários permanecem na pipeline.
 O gateway de teste usa `--pull missing` para obter a imagem Traefik versionada
 quando o agente está limpo; não depende de outro E2E ter aquecido o cache.
+
+### Diagnóstico da integração PostgreSQL/S3
+
+`test-storage.sh` publica a fase ativa e imprime `Storage E2E failed during: ...`
+**depois** da limpeza, preservando o código original mesmo se a limpeza falhar.
+Isso distingue build, prontidão, Maven, GET externo, recriação e restore, em vez
+de deixar apenas as linhas de remoção no final do Stage Logs. Logs do storage e
+do PostgreSQL são coletados antes da remoção em caso de falha.
+
+O healthcheck descartável verifica master, filer e a API S3; 403 anônimo do S3
+confirma que o serviço privado responde. Probes de loopback desabilitam proxy e
+a rede interna de teste declara NO_PROXY explicitamente. O GET assinado externo
+usa `curl --noproxy '*'` no namespace do host Docker, com a capacidade lida de um
+arquivo, para testar a porta publicada sem enviar a URL ao proxy do agente.
+`python3 scripts/test-storage-harness.py` cobre falhas de startup, Maven e GET,
+incluindo limpeza com erro, preservação de status e resumo final visível. Após
+restore físico, o diagnóstico consulta o container recriado e preserva o código
+do curl, em vez de tentar ler logs do ID já removido.
