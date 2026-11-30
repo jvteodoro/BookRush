@@ -40,4 +40,6 @@ Todo dashboard de negócio mostra no topo a idade da projeção mais antiga; aci
 o valor fica vermelho. Livros e idiomas com menos de 5 leitores distintos são suprimidos.
 - `business/feed.json` (uid `bookrush-business-feed`): FD-01 a FD-13 de decisão. A taxa de
   abertura madura usa só dias com 7 dias fechados; estratégias são comparadas sem causalidade.
+- `business/content.json` (uid `bookrush-business-content`): PL-07 a PL-11, SO-01 a SO-05 e SO-07.
+  Snapshots mostram só o último `collected_at`; contagens aninhadas não são somadas entre linhas.
 
