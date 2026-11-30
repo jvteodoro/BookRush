@@ -39,8 +39,9 @@ OBS_GRAFANA_OIDC_ENABLED=false
 OBS_GRAFANA_OIDC_CLIENT_ID=bookrush-grafana
 # OBS_GRAFANA_OIDC_CLIENT_SECRET=<protected secret>
 # GRAFANA_OIDC_CLIENT_SECRET=<protected secret used by Keycloak reconcile>
-# GRAFANA_OIDC_REDIRECT_URI=https://<grafana-host>/login/generic_oauth
-# GRAFANA_OIDC_WEB_ORIGIN=https://<grafana-host>
+# GRAFANA_OIDC_REDIRECT_URI e GRAFANA_OIDC_WEB_ORIGIN têm padrão versionado em
+# infrastructure/keycloak/render-config.py (https://grafana-bookrush.jteodoro.tec.br).
+# Defina-os só em ambientes com outro host público.
 ```
 
 O DSN do exporter não deve ser colocado em logs, Beads, argumentos de jobs ou
