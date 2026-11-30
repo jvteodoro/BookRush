@@ -37,7 +37,7 @@ import { AuthLanding } from "./app/AuthLanding";
 import {
   loadLibrary,
   loadRecent,
-  loadRecommendationFeed,
+  loadRecommendationFeedWithRetry,
   loadSocialCounts,
 } from "./app/catalogApi";
 import type { CatalogBook, FeedExcerpt, PageLoopBook } from "./app/types";
@@ -231,7 +231,7 @@ function ProductApp({ user, onLogout }: { user: User; onLogout: () => void }) {
           if (!response.ok) throw new Error("telemetry rejected");
         });
         telemetry = sender;
-        const recommendations = await loadRecommendationFeed().catch(() => []);
+        const recommendations = await loadRecommendationFeedWithRetry();
         if (!active) return;
         const recommendationFor = (bookId: string) =>
           recommendations.find((item) => item.book?.id === bookId);
