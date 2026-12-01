@@ -30,3 +30,9 @@ Adiciona PUBLISHER_SUBMISSION à constraint de tipos e exige edition_id e um UUI
 válido como valor. Os tipos e as regras anteriores permanecem válidos. Não altera
 migrations já aplicadas nem reescreve livros existentes. O teste da publicação
 valida banco vazio até V17, upgrade V18, preservação de registro anterior e replay.
+
+## V19 — limpeza de avisos de direitos em descrições
+
+`V19__clear_rights_notice_descriptions.sql` define `description = NULL` apenas quando a descrição é
+exatamente o aviso de direitos importado do Gutenberg ("Public domain in the USA."). Não altera
+nenhuma outra descrição e não toca em metadados de direitos.

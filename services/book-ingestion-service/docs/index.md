@@ -26,3 +26,9 @@ PUBLISH/WITHDRAW. Encaminha o comando ao catálogo usando a identidade S2S de
 assets existente, sem encaminhar o bearer humano. Retorna 200, 400 ou 401; uma
 falha do catálogo não é convertida em aprovação local. A credencial é a mesma
 configurada privadamente no publisher; nunca é persistida no livro nem em logs.
+
+## Descrição de livros Gutenberg
+
+A importação Gutenberg não envia sinopse. O aviso de direitos (`dc:rights`, por exemplo
+"Public domain in the USA.") fica apenas em `metadata.rights` e não é mais gravado como
+`description`. A migração `V19` do catálogo limpa as descrições já gravadas com esse aviso.

@@ -109,3 +109,9 @@ antes do corte. O E2E cobre a topologia Compose com Traefik.
 detalhes de livro, como o catálogo era antes da checagem de acesso de produto. Sem isso, o
 recommendation-service não consegue buscar candidatos anonimamente e o feed fica vazio (502 e 401).
 Mídias (`reader-assets`, EPUB, links de download) continuam protegidas pela regra de acesso de produto.
+
+## V19 — limpeza de avisos de direitos em descrições
+
+`V19__clear_rights_notice_descriptions.sql` define `description = NULL` apenas quando a descrição é
+exatamente o aviso de direitos importado do Gutenberg ("Public domain in the USA."). Não altera
+nenhuma outra descrição e não toca em metadados de direitos.

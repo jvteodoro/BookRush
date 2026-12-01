@@ -1,0 +1,13 @@
+# Arquivos executados por Bash, Python, Docker ou Compose precisam de LF em qualquer sistema,
+# inclusive em checkouts Windows com core.autocrlf (WSL2 lê o mesmo arquivo).
+*.sh          text eol=lf
+*.py          text eol=lf
+*.yaml        text eol=lf
+*.yml         text eol=lf
+*.conf        text eol=lf
+*.groovy      text eol=lf
+*.sql         text eol=lf
+*.env         text eol=lf
+.env.example  text eol=lf
+Dockerfile    text eol=lf
+*.json        text eol=lf
