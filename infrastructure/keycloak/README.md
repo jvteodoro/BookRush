@@ -53,3 +53,6 @@ callback no realm `bookrush-platform`.
 
 A rota `/admin` do gateway aceita `localhost` além do domínio de produção, para que a console seja servida na porta
 local `18081`. O gateway só é alcançado por essa porta de loopback ou pelo domínio.
+
+As rotas de API administrativa (`/api/admin`, `/api/v1/admin`) e a console (`/admin`) também aceitam `localhost` no gateway local,
+pelo mesmo motivo; sem isso a requisição cai numa rota genérica e o token de administrador é recusado.
