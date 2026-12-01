@@ -122,3 +122,21 @@ O mapper `bookrush-product-subject` também declara `sub` nos tokens de acesso e
 identidade, seguindo o padrão já usado pelo Admin Console/Jenkins. A autoria de
 comentários usa esse identificador imutável, e nunca nome ou e-mail. O E2E exige
 as duas claims antes de exercitar publicação e remoção com usuários novos.
+
+## Callbacks e origens de `localhost` nos realms de produção
+
+Os realms `bookrush` e `bookrush-platform` versionados também aceitam callbacks e
+origens de `localhost`, para que a plataforma rode do zero no ambiente local
+(`http://localhost:18081`, `http://localhost:18088`). Isso inclui redirects de
+`bookrush-web`, `labsoft-admin-web`, `bookrush-jenkins`, `bookrush-backstage` e
+`bookrush-grafana`, conforme a configuração de `render-config.py`. Esses valores
+não substituem os endereços públicos de produção, que continuam registrados.
+
+Quando as URIs de `localhost` foram adicionadas, a permissão correspondente
+também entrou na Content Security Policy da console (`admin-web/security-headers.conf`,
+`connect-src` e `form-action` para `http://localhost:18088`) e nas regras do
+Traefik (`infrastructure/traefik/dynamic.yaml`, hosts `localhost` nas rotas de
+`/admin` e das APIs administrativas).
+
+Decisão em aberto: manter essas entradas no ambiente de produção ou separá-las
+em um realm de desenvolvimento. Até lá, a documentação registra o estado atual.

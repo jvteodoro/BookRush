@@ -198,8 +198,9 @@ Resposta esperada: `{"service":"catalog-service","status":"ok","database":"up"}`
 (a ordem dos campos pode variar). Redis e pgAdmin sobem junto; esse teste
 verifica apenas React, proxy, Java e PostgreSQL. As credenciais locais ficam
 no `.env`, ignorado pelo Git. Os testes da API rodam durante o build Java.
-Para desenvolver com Vite fora do Docker, `/api` é encaminhado para uma
-API Java em `localhost:8080`.
+Para desenvolver com Vite fora do Docker, `/api` é encaminhado para o gateway
+Compose em `http://localhost:18081` (padrão de `frontend/vite.config.ts`). Para
+outro destino, defina `BOOKRUSH_API_PROXY_TARGET`.
 
 ## Deploy pelo Jenkins
 
