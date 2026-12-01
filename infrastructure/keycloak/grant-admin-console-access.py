@@ -80,6 +80,26 @@ if not existing_mapper:
 query = urllib.parse.urlencode({"username": target_user, "exact": "true"})
 _, raw = request(f"{base}/admin/realms/bookrush-platform/users?{query}", token=token)
 users = [user for user in json.loads(raw) if user.get("username") == target_user]
+if not users and os.environ.get("ADMIN_WEB_ADMIN_PASSWORD"):
+    # Development bootstrap: create the human administrator when the platform realm has none.
+    status, _ = request(
+        f"{base}/admin/realms/bookrush-platform/users",
+        method="POST",
+        token=token,
+        body={
+            "username": target_user,
+            "enabled": True,
+            "emailVerified": True,
+            "email": f"{target_user}@bookrush.local",
+            "firstName": "Administrador",
+            "lastName": "BookRush",
+            "credentials": [{"type": "password", "value": os.environ["ADMIN_WEB_ADMIN_PASSWORD"], "temporary": False}],
+        },
+    )
+    if status not in (200, 201, 204):
+        raise SystemExit(f"não foi possível criar o administrador {target_user} (HTTP {status})")
+    _, raw = request(f"{base}/admin/realms/bookrush-platform/users?{query}", token=token)
+    users = [user for user in json.loads(raw) if user.get("username") == target_user]
 if not users:
     print(f"Keycloak admin console: usuário {target_user} ainda não existe; acesso não alterado")
     raise SystemExit(0)

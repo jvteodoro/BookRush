@@ -41,3 +41,9 @@ family-service; os demais serviços mantêm o valor compartilhado (`false`).
 A aplicação completa é acessada por `http://localhost:18081` (gateway, que roteia `/api/...` para cada serviço).
 A porta `18080` serve somente o frontend, com proxy para o catálogo, e não atende as demais rotas de API. O
 realm `bookrush` aceita o callback do `bookrush-web` nas duas origens.
+
+## Administrador da console
+
+`ADMIN_WEB_ADMIN_USERNAME` (padrão `admin`) é o administrador humano da console, no realm `bookrush-platform`, com o
+grupo `platform-admins`. Quando `ADMIN_WEB_ADMIN_PASSWORD` está definido, o reconcile cria esse usuário se ele não existir.
+Produção não define essa variável no reconcile local; o deploy concede o acesso ao usuário que já existir.

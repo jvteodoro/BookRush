@@ -59,3 +59,11 @@ if [[ "${KEYCLOAK_ADMIN_SERVICE_GRANT_ROLES:-true}" == "true" ]]; then
     -e KEYCLOAK_CONFIG_CLI_ADMIN_PASSWORD -e KEYCLOAK_ADMIN \
     alpine:3.20 sh -c "apk add --no-cache bash curl jq >/dev/null && bash '$repo_dir/infrastructure/keycloak/grant-admin-service-roles.sh'"
 fi
+if [[ -n "${ADMIN_WEB_ADMIN_PASSWORD:-}" ]]; then
+  # Local bootstrap of the platform administrator (production grants it through deploy-compose.sh).
+  KEYCLOAK_URL="http://127.0.0.1:${BOOKRUSH_KEYCLOAK_PORT:-18088}" \
+  KEYCLOAK_USER="${KEYCLOAK_CONFIG_CLI_ADMIN_USER:-${KEYCLOAK_ADMIN:-admin}}" \
+  KEYCLOAK_PASSWORD="${KEYCLOAK_CONFIG_CLI_ADMIN_PASSWORD:-}" \
+  ADMIN_WEB_ADMIN_USERNAME="${ADMIN_WEB_ADMIN_USERNAME:-admin}" \
+    python3 "$repo_dir/infrastructure/keycloak/grant-admin-console-access.py"
+fi
