@@ -135,3 +135,13 @@ Essa regra preserva os IDs estáveis de `catalog.book_chapter`, que podem estar
 referenciados por `analytics.excerpt`. Portanto, reimportações e retries não
 removem capítulos usados pelo analytics nem falham por violação de chave
 estrangeira.
+
+
+### Streaming de EPUB para o leitor
+
+`GET /api/v1/books/{bookId}/reader-assets/{assetId}/content` resolve a
+versão disponível dentro de uma transação do catálogo, encerra essa
+transação e então transmite os bytes do storage. Se o leitor receber 502
+depois de listar o EPUB, consulte o status desse GET no catálogo antes de
+investigar o manifesto. Uma falha de cursor JDBC nessa etapa impede o leitor
+de receber até mesmo um EPUB já aprovado.
