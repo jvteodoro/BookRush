@@ -17,3 +17,10 @@ O passo que concede papéis ao admin-service roda dentro da rede `bookrush_bookr
 O frontend recebe `VITE_OIDC_AUTHORITY` como argumento de build (compose: `frontend.build.args`). O padrão do compose
 é o Keycloak de produção; o `.env.example` define o Keycloak local (`http://localhost:18088/realms/bookrush`).
 Uma imagem construída com outro valor redireciona o login para o endereço errado, então reconstrua o frontend ao mudar o `.env`.
+
+## Imagem e flags do Keycloak
+
+Produção usa uma imagem do Keycloak com o provider de perfil de idade (`infrastructure/keycloak/age-provider`).
+O exemplo aponta `KEYCLOAK_IMAGE` para `bookrush/keycloak:local`, e o `bookrush-setup.sh` constrói essa imagem antes
+de subir o stack. Os flags de sessão, supervisão de leitura, cliente de estado do leitor e perfil de idade ficam
+ativos, como na produção; sem eles o realm não tem os escopos `session.view` e `supervision.read`.

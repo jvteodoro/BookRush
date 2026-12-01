@@ -48,6 +48,12 @@ for arg in "$@"; do
   if [[ "$arg" == --without-observability ]]; then with_observability=false; else start_args+=("$arg"); fi
 done
 
+kc_image="$(grep -E '^KEYCLOAK_IMAGE=' .env | cut -d= -f2-)"
+if [[ "$kc_image" == bookrush/keycloak:* ]]; then
+  say 'Construindo a imagem do Keycloak com o provider de perfil de idade (como na produção).'
+  docker build -t "$kc_image" -f infrastructure/keycloak/age-provider/Dockerfile "$repo_dir"
+fi
+
 say 'Subindo a plataforma (primeira execução pode levar bastante tempo: são muitas imagens).'
 bash infrastructure/bootstrap/start-environment.sh --env-file "$repo_dir/.env" "${start_args[@]}"
 
