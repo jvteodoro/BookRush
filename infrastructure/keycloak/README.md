@@ -24,3 +24,8 @@ Produção usa uma imagem do Keycloak com o provider de perfil de idade (`infras
 O exemplo aponta `KEYCLOAK_IMAGE` para `bookrush/keycloak:local`, e o `bookrush-setup.sh` constrói essa imagem antes
 de subir o stack. Os flags de sessão, supervisão de leitura, cliente de estado do leitor e perfil de idade ficam
 ativos, como na produção; sem eles o realm não tem os escopos `session.view` e `supervision.read`.
+
+## Acesso de produto da comunidade
+
+`COMMUNITY_PRODUCT_ACCESS_ENABLED` é lido por vários serviços com padrões diferentes. O social-service usa
+`SOCIAL_COMMUNITY_PRODUCT_ACCESS_ENABLED` (padrão `true`, como na produção), e os demais usam o valor compartilhado (padrão `false`).

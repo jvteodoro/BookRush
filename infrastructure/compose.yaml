@@ -568,7 +568,7 @@ services:
       context: ..
       dockerfile: services/social-service/Dockerfile
     environment:
-      COMMUNITY_PRODUCT_ACCESS_ENABLED: ${COMMUNITY_PRODUCT_ACCESS_ENABLED:-true}
+      COMMUNITY_PRODUCT_ACCESS_ENABLED: ${SOCIAL_COMMUNITY_PRODUCT_ACCESS_ENABLED:-true}
       COMMUNITY_PRODUCT_ACCESS_ORIGIN: ${COMMUNITY_PRODUCT_ACCESS_ORIGIN:-http://family-service:8103}
       COMMUNITY_PRODUCT_ACCESS_TOKEN_URI: ${COMMUNITY_PRODUCT_ACCESS_TOKEN_URI:-http://keycloak:8080/realms/bookrush-platform/protocol/openid-connect/token}
       COMMUNITY_PRODUCT_ACCESS_JWKS_URI: ${COMMUNITY_PRODUCT_ACCESS_JWKS_URI:-http://keycloak:8080/realms/bookrush-platform/protocol/openid-connect/certs}
