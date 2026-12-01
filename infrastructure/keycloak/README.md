@@ -47,3 +47,6 @@ realm `bookrush` aceita o callback do `bookrush-web` nas duas origens.
 `ADMIN_WEB_ADMIN_USERNAME` (padrão `admin`) é o administrador humano da console, no realm `bookrush-platform`, com o
 grupo `platform-admins`. Quando `ADMIN_WEB_ADMIN_PASSWORD` está definido, o reconcile cria esse usuário se ele não existir.
 Produção não define essa variável no reconcile local; o deploy concede o acesso ao usuário que já existir.
+
+A console administrativa local é acessada por `http://localhost:18081/admin/`; o cliente `labsoft-admin-web` aceita esse
+callback no realm `bookrush-platform`.
