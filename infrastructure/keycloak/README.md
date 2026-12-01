@@ -50,3 +50,6 @@ Produção não define essa variável no reconcile local; o deploy concede o ace
 
 A console administrativa local é acessada por `http://localhost:18081/admin/`; o cliente `labsoft-admin-web` aceita esse
 callback no realm `bookrush-platform`.
+
+A rota `/admin` do gateway aceita `localhost` além do domínio de produção, para que a console seja servida na porta
+local `18081`. O gateway só é alcançado por essa porta de loopback ou pelo domínio.

@@ -159,7 +159,7 @@ http:
       service: frontend
 
     admin-web:
-      rule: Host(`bookrush.jteodoro.tec.br`) && PathPrefix(`/admin`)
+      rule: (Host(`bookrush.jteodoro.tec.br`) || Host(`localhost`)) && PathPrefix(`/admin`)
       entryPoints:
         - web
       priority: 150
