@@ -117,7 +117,8 @@ public class GutenbergImportService {
                 id,
                 record.title() == null ? "Gutenberg " + id : record.title(),
                 record.language(),
-                record.rights(),
+                // Gutenberg provides no synopsis; the rights notice stays in metadata, not in the description.
+                null,
                 canonicalMetadata,
                 null,
                 record.publicationYear(),
