@@ -29,3 +29,6 @@ ativos, como na produção; sem eles o realm não tem os escopos `session.view` 
 
 `COMMUNITY_PRODUCT_ACCESS_ENABLED` é lido por vários serviços com padrões diferentes. O social-service usa
 `SOCIAL_COMMUNITY_PRODUCT_ACCESS_ENABLED` (padrão `true`, como na produção), e os demais usam o valor compartilhado (padrão `false`).
+
+Quando o reconcile roda dentro do container do Jenkins, o passo de concessão compartilha os volumes desse container
+(`--volumes-from`), como os demais scripts de deploy; no host, monta o repositório diretamente.
