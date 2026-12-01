@@ -126,11 +126,13 @@ as duas claims antes de exercitar publicação e remoção com usuários novos.
 ## Callbacks e origens de `localhost` nos realms de produção
 
 Os realms `bookrush` e `bookrush-platform` versionados também aceitam callbacks e
-origens de `localhost`, para que a plataforma rode do zero no ambiente local
-(`http://localhost:18081`, `http://localhost:18088`). Isso inclui redirects de
-`bookrush-web`, `labsoft-admin-web`, `bookrush-jenkins`, `bookrush-backstage` e
-`bookrush-grafana`, conforme a configuração de `render-config.py`. Esses valores
-não substituem os endereços públicos de produção, que continuam registrados.
+origens de `localhost`, para rodar a plataforma do zero no ambiente local. No realm
+`bookrush`, o cliente web aceita `http://localhost:18080` e `http://localhost:18081`.
+No realm `bookrush-platform`, `labsoft-admin-web` aceita `http://localhost:18081/admin/`
+e `bookrush-backstage` aceita `http://localhost:17007/api/auth/oidc/handler/frame`.
+O Jenkins usa `127.0.0.1:18082`, e o Grafana mantém o endereço público de produção
+definido por `GRAFANA_OIDC_REDIRECT_URI`. Esses valores não substituem os
+endereços públicos de produção, que continuam registrados.
 
 Quando as URIs de `localhost` foram adicionadas, a permissão correspondente
 também entrou na Content Security Policy da console (`admin-web/security-headers.conf`,
