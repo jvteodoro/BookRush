@@ -26,9 +26,15 @@ bash scripts/bookrush-setup.sh
 ```
 
 O script verifica os pré-requisitos, cria o `.env` a partir de `.env.example` (somente quando ele
-não existe) e sobe todos os serviços pelo `infrastructure/bootstrap/start-environment.sh`, aguardando os
-healthchecks. Opções são repassadas ao script de inicialização, por exemplo `--no-build` para reutilizar
-imagens já construídas, ou `--without-ci` para não subir o Jenkins.
+não existe) e executa, na mesma ordem da produção:
+
+1. a plataforma principal, pelo `infrastructure/bootstrap/start-environment.sh`, aguardando os healthchecks;
+2. a reconciliação do Keycloak (`infrastructure/keycloak/reconcile.sh`), que cria realms, clientes e escopos;
+3. o papel somente leitura do Grafana no PostgreSQL (`infrastructure/database/provision-grafana-readonly.sh`);
+4. a observabilidade (Grafana, Prometheus, Loki, Tempo, Alloy e exporters), pelo `deploy-observability.sh`.
+
+Opções são repassadas ao início da plataforma, por exemplo `--no-build` para reutilizar imagens já construídas,
+`--without-ci` para não subir o Jenkins. Use `--without-observability` para não subir o stack de métricas.
 
 ### Requisitos por sistema
 

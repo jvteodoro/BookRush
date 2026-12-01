@@ -3,7 +3,8 @@
 #
 # Suporta Linux, macOS e Windows pelo WSL2 (execute dentro da distribuição Linux).
 # Não sobrescreve um .env existente. Opções extras são repassadas ao start-environment.sh
-# (por exemplo --no-build, --without-ci, --without-auth, --without-portal).
+# (por exemplo --no-build, --without-ci, --without-auth, --without-portal). Use
+# --without-observability para não subir o stack de métricas.
 set -Eeuo pipefail
 
 repo_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -41,8 +42,25 @@ if grep -Eq '^BOOKRUSH_REPO_ROOT=$' .env; then
   sed -i.bak "s#^BOOKRUSH_REPO_ROOT=\$#BOOKRUSH_REPO_ROOT=${repo_dir}#" .env && rm -f .env.bak
 fi
 
+with_observability=true
+start_args=()
+for arg in "$@"; do
+  if [[ "$arg" == --without-observability ]]; then with_observability=false; else start_args+=("$arg"); fi
+done
+
 say 'Subindo a plataforma (primeira execução pode levar bastante tempo: são muitas imagens).'
-bash infrastructure/bootstrap/start-environment.sh --env-file "$repo_dir/.env" "$@"
+bash infrastructure/bootstrap/start-environment.sh --env-file "$repo_dir/.env" "${start_args[@]}"
+
+say 'Reconciliando o Keycloak (realms, clientes e escopos, como na produção).'
+bash infrastructure/keycloak/reconcile.sh --env-file "$repo_dir/.env"
+
+say 'Criando o papel somente leitura do Grafana no PostgreSQL (schema reporting).'
+bash infrastructure/database/provision-grafana-readonly.sh
+
+if [[ "$with_observability" == true ]]; then
+  say 'Subindo a observabilidade (Grafana, Prometheus, Loki, Tempo, Alloy e exporters).'
+  OBSERVABILITY_ENV_FILE="$repo_dir/.env" bash infrastructure/jenkins/deploy-observability.sh
+fi
 
 say 'Pronto. Endereços locais:'
 cat <<'URLS'
@@ -52,4 +70,5 @@ cat <<'URLS'
   Jenkins:       http://127.0.0.1:18082
   pgAdmin:       http://127.0.0.1:18083
   Ingestão:      http://127.0.0.1:18090
+  Grafana:       http://127.0.0.1:13000 (quando a observabilidade estiver ativa)
 URLS
