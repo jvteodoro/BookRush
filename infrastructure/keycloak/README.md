@@ -35,3 +35,9 @@ Quando o reconcile roda dentro do container do Jenkins, o passo de concessão co
 
 O social-service também tem `SOCIAL_COMMUNITY_PRODUCT_ACCESS_ALLOW_INSECURE_HTTP` (padrão `true`), porque fala HTTP interno com o
 family-service; os demais serviços mantêm o valor compartilhado (`false`).
+
+## Entrada da aplicação no localhost
+
+A aplicação completa é acessada por `http://localhost:18081` (gateway, que roteia `/api/...` para cada serviço).
+A porta `18080` serve somente o frontend, com proxy para o catálogo, e não atende as demais rotas de API. O
+realm `bookrush` aceita o callback do `bookrush-web` nas duas origens.

@@ -225,10 +225,12 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "redirectUris": [
+        "http://localhost:18081/*",
         "https://bookrush.jteodoro.tec.br/*",
         "http://localhost:18080/*"
       ],
       "webOrigins": [
+        "http://localhost:18081",
         "https://bookrush.jteodoro.tec.br",
         "http://localhost:18080"
       ],
