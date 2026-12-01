@@ -73,6 +73,7 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "redirectUris": [
+        "http://127.0.0.1:18082/*",
         "https://jenkins-bookrush.jteodoro.tec.br/*"
       ],
       "webOrigins": [
@@ -303,6 +304,7 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "redirectUris": [
+        "http://localhost:17007/api/auth/oidc/handler/frame",
         "https://docs-bookrush.jteodoro.tec.br/api/auth/oidc/handler/frame"
       ],
       "webOrigins": [

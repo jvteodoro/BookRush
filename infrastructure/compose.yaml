@@ -179,6 +179,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 20
+      # The first boot migrates the Keycloak schema, which can take several minutes on a new host.
+      start_period: 600s
     networks: [bookrush]
 
   keycloak-config-cli:
@@ -840,6 +842,8 @@ services:
     build:
       context: ..
       dockerfile: frontend/Dockerfile
+      args:
+        VITE_OIDC_AUTHORITY: ${VITE_OIDC_AUTHORITY:-https://keycloak-bookrush.jteodoro.tec.br/realms/bookrush}
     depends_on:
       catalog-service:
         condition: service_healthy

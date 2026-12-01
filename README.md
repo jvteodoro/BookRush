@@ -14,6 +14,82 @@ localmente com Docker Compose quanto em Kubernetes.
 - `infrastructure/kubernetes/`: manifests Kubernetes gerenciados por Kustomize.
 - `Jenkinsfile`: pipeline de teste, build, publicação e deploy.
 
+## Reproduzir a plataforma do zero
+
+Este é o caminho para subir o sistema inteiro a partir de um clone, em Linux, macOS ou Windows
+(pelo WSL2). Um único comando faz o resto:
+
+```bash
+git clone https://github.com/jvteodoro/BookRush.git
+cd BookRush
+bash scripts/bookrush-setup.sh
+```
+
+O script verifica os pré-requisitos, cria o `.env` a partir de `.env.example` (somente quando ele
+não existe) e executa, na mesma ordem da produção:
+
+1. a plataforma principal, pelo `infrastructure/bootstrap/start-environment.sh`, aguardando os healthchecks;
+2. a reconciliação do Keycloak (`infrastructure/keycloak/reconcile.sh`), que cria realms, clientes e escopos;
+3. o papel somente leitura do Grafana no PostgreSQL (`infrastructure/database/provision-grafana-readonly.sh`);
+4. a observabilidade (Grafana, Prometheus, Loki, Tempo, Alloy e exporters), pelo `deploy-observability.sh`.
+
+Opções são repassadas ao início da plataforma, por exemplo `--no-build` para reutilizar imagens já construídas,
+`--without-ci` para não subir o Jenkins. Use `--without-observability` para não subir o stack de métricas.
+
+### Requisitos por sistema
+
+| Item | Linux | macOS | Windows (WSL2) |
+| --- | --- | --- | --- |
+| Git | `git` | `git` (Xcode CLT ou Homebrew) | `git` dentro do Ubuntu no WSL |
+| Docker | Docker Engine | Docker Desktop | Docker Desktop com integração do WSL |
+| Docker Compose v2 | plugin `docker-compose-plugin` | incluso no Docker Desktop | incluso no Docker Desktop |
+| Docker Buildx | plugin `docker-buildx-plugin` | incluso no Docker Desktop | incluso no Docker Desktop |
+| Espaço em disco | cerca de 70 GB para imagens e volumes | cerca de 70 GB | cerca de 70 GB, dentro do VHD do WSL |
+
+**Linux (Ubuntu/Debian):** instale o Docker Engine seguindo a documentação oficial, inclusive o plugin
+Compose e o Buildx. Adicione seu usuário ao grupo `docker` (`sudo usermod -aG docker $USER`) e abra uma nova
+sessão antes de rodar o script.
+
+**macOS:** instale o Docker Desktop e aguarde o ícone indicar que o Docker está rodando. Em
+Settings → Resources, reserve memória suficiente para o stack (recomendamos ao menos 12 GB).
+
+**Windows:** instale o WSL2 com Ubuntu (`wsl --install` em um PowerShell como administrador), instale o
+Docker Desktop e, em Settings → Resources → WSL Integration, habilite a sua distribuição. Depois abra o
+terminal do Ubuntu e faça o clone **dentro do sistema de arquivos do Linux** (`~/`), não em `/mnt/c`: é
+muito mais rápido e evita problemas de permissão e de fim de linha. Antes do clone, configure o Git para
+não converter fim de linha:
+
+```bash
+git config --global core.autocrlf input
+```
+
+O repositório já força LF nos scripts (`.gitattributes`), mas essa configuração evita arquivos CRLF no
+seu checkout.
+
+Os callbacks de login do localhost (frontend `18080`, Grafana `13000`, Jenkins `18082`, Backstage `17007`)
+estão registrados no realm versionado em `infrastructure/keycloak/`. Não é preciso configurá-los no `.env`.
+
+O primeiro boot é lento: o Keycloak migra o schema, e em um host novo isso pode levar vários minutos.
+O script espera até `BOOKRUSH_WAIT_TIMEOUT` segundos (padrão 900) por cada etapa. Se o host for mais lento,
+aumente esse valor no `.env`.
+
+### Verificação e solução de problemas
+
+- `docker info` precisa responder sem erro antes do script.
+- Se uma porta estiver ocupada, libere-a ou altere a porta correspondente no `.env` (as portas locais
+  começam com `BOOKRUSH_`).
+- Para repetir a subida depois de um reinício do computador, rode `bash scripts/bookrush-setup.sh --no-build`.
+  O script preserva volumes, bancos e dados.
+- Para ver o estado: `docker compose --project-name bookrush ps`.
+
+### Colocar em produção
+
+O `.env.example` foi preenchido com valores de desenvolvimento, inclusive senhas. Para uma instalação de
+produção, copie-o para `.env` e troque, no mínimo: todas as senhas e segredos (`*_PASSWORD`, `*_SECRET`,
+`*_TOKEN`, `*_KEY`), os endereços públicos (`BOOKRUSH_PUBLIC_URL`, `KEYCLOAK_PUBLIC_URL`,
+`INGESTION_PUBLIC_URL`, `STORAGE_PUBLIC_ENDPOINT` e as origens CORS) e os hosts
+`*_OIDC_ISSUER` quando o Keycloak for publicado em outro domínio. Não versione o `.env`.
+
 ## Desenvolvimento local
 
 1. Crie a configuração local:
