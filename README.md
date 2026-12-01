@@ -69,6 +69,10 @@ seu checkout.
 Os callbacks de login do localhost (frontend `18080`, Grafana `13000`, Jenkins `18082`, Backstage `17007`)
 estão registrados no realm versionado em `infrastructure/keycloak/`. Não é preciso configurá-los no `.env`.
 
+O primeiro boot é lento: o Keycloak migra o schema, e em um host novo isso pode levar vários minutos.
+O script espera até `BOOKRUSH_WAIT_TIMEOUT` segundos (padrão 900) por cada etapa. Se o host for mais lento,
+aumente esse valor no `.env`.
+
 ### Verificação e solução de problemas
 
 - `docker info` precisa responder sem erro antes do script.

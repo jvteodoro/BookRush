@@ -114,3 +114,9 @@ ele estiver provisionado. `docker compose restart` não aplica arquivos de
 configuração e não substitui reconcile. Nenhum script remove volumes ou restaura
 dados; rebuild e restore são procedimentos distintos documentados em
 `docs/platform/lifecycle.md`.
+
+## Primeiro boot lento
+
+O Keycloak migra o schema no primeiro boot, o que pode levar vários minutos em um host novo. O healthcheck
+do Keycloak tem `start_period: 600s`, e o script de inicialização espera até `BOOKRUSH_WAIT_TIMEOUT` segundos
+(padrão 900) por etapa. Ajuste a variável no `.env` se o host for mais lento.

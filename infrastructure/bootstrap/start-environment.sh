@@ -78,7 +78,7 @@ reconcile_portal_stack() {
 
 reconcile_main_stack
 [[ "$with_portal" != true ]] || reconcile_portal_stack
-up_args=(-d --wait --wait-timeout 300); [[ "$build" == true ]] && up_args+=(--build)
+up_args=(-d --wait --wait-timeout "${BOOKRUSH_WAIT_TIMEOUT:-900}"); [[ "$build" == true ]] && up_args+=(--build)
 start_retries="${BOOKRUSH_START_RETRIES:-3}"
 [[ "$start_retries" =~ ^[1-9][0-9]*$ ]] || { echo 'BOOKRUSH_START_RETRIES deve ser um inteiro positivo.' >&2; exit 2; }
 
@@ -97,7 +97,7 @@ start_main_stack() {
     if ((attempt < start_retries)); then
       echo 'Nova tentativa sem rebuild após 5s; volumes e containers persistentes serão preservados.' >&2
       sleep 5
-      up_args=(-d --wait --wait-timeout 300 --no-build)
+      up_args=(-d --wait --wait-timeout "${BOOKRUSH_WAIT_TIMEOUT:-900}" --no-build)
     fi
   done
   return 1
@@ -105,7 +105,7 @@ start_main_stack() {
 
 start_main_stack
 if [[ "$with_portal" == true ]]; then
-  portal_args=(-d --wait --wait-timeout 300); [[ "$build" == true ]] && portal_args+=(--build)
+  portal_args=(-d --wait --wait-timeout "${BOOKRUSH_WAIT_TIMEOUT:-900}"); [[ "$build" == true ]] && portal_args+=(--build)
   "${portal[@]}" up "${portal_args[@]}" backstage-postgres backstage
 fi
 if [[ "$with_ci" == true ]]; then
