@@ -43,5 +43,27 @@ if [[ "${KEYCLOAK_ADMIN_SERVICE_GRANT_ROLES:-true}" == "true" ]]; then
   export KEYCLOAK_ADMIN_CLIENT_ID="${KEYCLOAK_ADMIN_CLIENT_ID:-bookrush-admin-service}"
   export KEYCLOAK_ADMIN_CLIENT_SECRET="${KEYCLOAK_ADMIN_CLIENT_SECRET:-}"
   [[ -n "$KEYCLOAK_ADMIN_CLIENT_SECRET" ]] || { echo 'KEYCLOAK_ADMIN_CLIENT_SECRET ausente; não conceder roles do admin-service.' >&2; exit 2; }
-  bash "$repo_dir/infrastructure/keycloak/grant-admin-service-roles.sh"
+  # The grant needs curl and jq and reaches Keycloak by its network name, so it runs inside
+  # the BookRush network instead of on the host, where that name does not resolve.
+  # Inside the Jenkins container the workspace exists only in that container, so share its volumes
+  # (as the other deploy scripts do); on a host, bind the repository directly.
+  if docker inspect "${HOSTNAME:-}" >/dev/null 2>&1; then
+    mount=(--volumes-from "$HOSTNAME")
+  else
+    mount=(-v "$repo_dir:$repo_dir:ro")
+  fi
+  docker run --rm --network "${BOOKRUSH_NETWORK_NAME:-bookrush_bookrush}" \
+    "${mount[@]}" -w "$repo_dir" \
+    -e KEYCLOAK_ADMIN_TOKEN_URI -e KEYCLOAK_ADMIN_BASE -e KEYCLOAK_ADMIN_CLIENT_ID \
+    -e KEYCLOAK_ADMIN_CLIENT_SECRET -e KEYCLOAK_CONFIG_CLI_ADMIN_USER \
+    -e KEYCLOAK_CONFIG_CLI_ADMIN_PASSWORD -e KEYCLOAK_ADMIN \
+    alpine:3.20 sh -c "apk add --no-cache bash curl jq >/dev/null && bash '$repo_dir/infrastructure/keycloak/grant-admin-service-roles.sh'"
+fi
+if [[ -n "${ADMIN_WEB_ADMIN_PASSWORD:-}" ]]; then
+  # Local bootstrap of the platform administrator (production grants it through deploy-compose.sh).
+  KEYCLOAK_URL="http://127.0.0.1:${BOOKRUSH_KEYCLOAK_PORT:-18088}" \
+  KEYCLOAK_USER="${KEYCLOAK_CONFIG_CLI_ADMIN_USER:-${KEYCLOAK_ADMIN:-admin}}" \
+  KEYCLOAK_PASSWORD="${KEYCLOAK_CONFIG_CLI_ADMIN_PASSWORD:-}" \
+  ADMIN_WEB_ADMIN_USERNAME="${ADMIN_WEB_ADMIN_USERNAME:-admin}" \
+    python3 "$repo_dir/infrastructure/keycloak/grant-admin-console-access.py"
 fi

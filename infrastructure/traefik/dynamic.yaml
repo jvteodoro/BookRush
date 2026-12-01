@@ -131,17 +131,17 @@ http:
       priority: 130
       service: profile
     admin-api:
-      rule: Host(`bookrush.jteodoro.tec.br`) && PathPrefix(`/api/v1/admin`)
+      rule: (Host(`bookrush.jteodoro.tec.br`) || Host(`localhost`)) && PathPrefix(`/api/v1/admin`)
       entryPoints: [web]
       priority: 135
       service: admin-api
     catalog-editorial:
-      rule: Host(`bookrush.jteodoro.tec.br`) && (Path(`/api/admin/books`) || PathPrefix(`/api/admin/books/`))
+      rule: (Host(`bookrush.jteodoro.tec.br`) || Host(`localhost`)) && (Path(`/api/admin/books`) || PathPrefix(`/api/admin/books/`))
       entryPoints: [web]
       priority: 145
       service: catalog
     admin-reporting-api:
-      rule: Host(`bookrush.jteodoro.tec.br`) && PathPrefix(`/api/admin`)
+      rule: (Host(`bookrush.jteodoro.tec.br`) || Host(`localhost`)) && PathPrefix(`/api/admin`)
       entryPoints: [web]
       priority: 135
       middlewares: [admin-reporting-rate-limit]
@@ -159,7 +159,7 @@ http:
       service: frontend
 
     admin-web:
-      rule: Host(`bookrush.jteodoro.tec.br`) && PathPrefix(`/admin`)
+      rule: (Host(`bookrush.jteodoro.tec.br`) || Host(`localhost`)) && PathPrefix(`/admin`)
       entryPoints:
         - web
       priority: 150

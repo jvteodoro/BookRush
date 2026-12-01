@@ -70,3 +70,8 @@ O teste de entrada exercita AuthProvider/Router reais com adaptador OIDC fixture
 API que recusa o token editorial na autoria, passagem entre páginas, criação com
 sessão produto e falha/retry da lista em desktop/mobile. Isso não substitui o
 smoke público com o Keycloak real e a imagem efetivamente implantada.
+
+## Keycloak local na CSP
+
+`security-headers.conf` permite `http://localhost:18088` em `connect-src` e `form-action`, para que a console local troque o código
+de login por token com o Keycloak do ambiente de desenvolvimento. O endereço de produção continua permitido.

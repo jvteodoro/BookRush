@@ -178,7 +178,7 @@ if [[ ${BOOKRUSH_E2E_CONTENT:-0} == 1 ]]; then
     --bookrush.security.product-access.client-secret=fixture-content-only
     --bookrush.security.product-access.request-timeout=5s
     --bookrush.content-human-clients=fixture-product)
-  create catalog-service "${db[@]}" -e STORAGE_ENABLED=true -e STORAGE_ENDPOINT=http://seaweedfs:8333 \
+  create catalog-service "${db[@]}" -e CATALOG_SECURITY_PUBLIC_BIBLIOGRAPHY=true -e STORAGE_ENABLED=true -e STORAGE_ENDPOINT=http://seaweedfs:8333 \
     -e STORAGE_PUBLIC_ENDPOINT=http://seaweedfs-s3-bookrush.jteodoro.tec.br \
     -e STORAGE_ACCESS_KEY=content-fixture -e STORAGE_SECRET_KEY=content-fixture-only \
     -e ASSET_ADMIN_TOKEN=disposable-catalog-token-123456789 \

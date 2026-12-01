@@ -179,6 +179,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 20
+      # The first boot migrates the Keycloak schema, which can take several minutes on a new host.
+      start_period: 600s
     networks: [bookrush]
 
   keycloak-config-cli:
@@ -566,12 +568,12 @@ services:
       context: ..
       dockerfile: services/social-service/Dockerfile
     environment:
-      COMMUNITY_PRODUCT_ACCESS_ENABLED: ${COMMUNITY_PRODUCT_ACCESS_ENABLED:-true}
+      COMMUNITY_PRODUCT_ACCESS_ENABLED: ${SOCIAL_COMMUNITY_PRODUCT_ACCESS_ENABLED:-true}
       COMMUNITY_PRODUCT_ACCESS_ORIGIN: ${COMMUNITY_PRODUCT_ACCESS_ORIGIN:-http://family-service:8103}
       COMMUNITY_PRODUCT_ACCESS_TOKEN_URI: ${COMMUNITY_PRODUCT_ACCESS_TOKEN_URI:-http://keycloak:8080/realms/bookrush-platform/protocol/openid-connect/token}
       COMMUNITY_PRODUCT_ACCESS_JWKS_URI: ${COMMUNITY_PRODUCT_ACCESS_JWKS_URI:-http://keycloak:8080/realms/bookrush-platform/protocol/openid-connect/certs}
       COMMUNITY_PRODUCT_ACCESS_WORKLOAD_ISSUER: ${COMMUNITY_PRODUCT_ACCESS_WORKLOAD_ISSUER:-https://keycloak-bookrush.jteodoro.tec.br/realms/bookrush-platform}
-      COMMUNITY_PRODUCT_ACCESS_ALLOW_INSECURE_HTTP: ${COMMUNITY_PRODUCT_ACCESS_ALLOW_INSECURE_HTTP:-true}
+      COMMUNITY_PRODUCT_ACCESS_ALLOW_INSECURE_HTTP: ${SOCIAL_COMMUNITY_PRODUCT_ACCESS_ALLOW_INSECURE_HTTP:-true}
       COMMUNITY_PRODUCT_HUMAN_CLIENTS: ${COMMUNITY_PRODUCT_HUMAN_CLIENTS:-bookrush-web,bookrush-mobile}
       COMMUNITY_PRODUCT_ACCESS_CLIENT_ID: bookrush-social-product-access-s2s
       COMMUNITY_PRODUCT_ACCESS_CLIENT_SECRET: ${SOCIAL_PRODUCT_ACCESS_CLIENT_SECRET:-}
@@ -840,6 +842,8 @@ services:
     build:
       context: ..
       dockerfile: frontend/Dockerfile
+      args:
+        VITE_OIDC_AUTHORITY: ${VITE_OIDC_AUTHORITY:-https://keycloak-bookrush.jteodoro.tec.br/realms/bookrush}
     depends_on:
       catalog-service:
         condition: service_healthy
