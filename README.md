@@ -66,6 +66,9 @@ git config --global core.autocrlf input
 O repositório já força LF nos scripts (`.gitattributes`), mas essa configuração evita arquivos CRLF no
 seu checkout.
 
+Os callbacks de login do localhost (frontend `18080`, Grafana `13000`, Jenkins `18082`, Backstage `17007`)
+estão registrados no realm versionado em `infrastructure/keycloak/`. Não é preciso configurá-los no `.env`.
+
 ### Verificação e solução de problemas
 
 - `docker info` precisa responder sem erro antes do script.
