@@ -169,3 +169,9 @@ O E2E conjunto com o histórico existente roda em ambiente descartável.
 ```bash
 BOOKRUSH_E2E_READER_STATE=1 BOOKRUSH_E2E_COMMUNITY=1 bash scripts/test-premium-family-e2e.sh
 ```
+
+## Metadados de livro nas avaliações
+
+As avaliações consultam o catálogo para confirmar o livro (`GET /api/v1/books/{id}`) sem repassar o
+token do leitor. Os metadados de livro são públicos; um token de produto presente, mas não validado pelo
+catálogo, faz o catálogo responder 401 e o leitor era deslogado ao abrir "Sobre" e "avaliações".
