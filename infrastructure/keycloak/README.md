@@ -32,3 +32,6 @@ ativos, como na produção; sem eles o realm não tem os escopos `session.view` 
 
 Quando o reconcile roda dentro do container do Jenkins, o passo de concessão compartilha os volumes desse container
 (`--volumes-from`), como os demais scripts de deploy; no host, monta o repositório diretamente.
+
+O social-service também tem `SOCIAL_COMMUNITY_PRODUCT_ACCESS_ALLOW_INSECURE_HTTP` (padrão `true`), porque fala HTTP interno com o
+family-service; os demais serviços mantêm o valor compartilhado (`false`).
