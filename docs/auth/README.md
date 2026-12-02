@@ -140,5 +140,7 @@ também entrou na Content Security Policy da console (`admin-web/security-header
 Traefik (`infrastructure/traefik/dynamic.yaml`, hosts `localhost` nas rotas de
 `/admin` e das APIs administrativas).
 
-Decisão em aberto: manter essas entradas no ambiente de produção ou separá-las
-em um realm de desenvolvimento. Até lá, a documentação registra o estado atual.
+Decisão: as URIs e origens de `localhost` permanecem habilitadas no ambiente de
+produção. O time aceita o aumento de superfície em troca de reproduzir o fluxo
+completo do zero com a mesma configuração versionada. Qualquer mudança nessa
+decisão deve ser registrada aqui.
